@@ -302,6 +302,9 @@ def _historical_case(root: Path) -> dict[str, object]:
                               "--expected-resolution-id", "res_stale", "--yes"],
                          status=1)["status"] == "error"
     assert _files(root) == before
+    # Cancel an actual pending recovery before its evidence is materialized.
+    assert "Confirm Retained Scan Recovery" in _menu(root, ["1", "n", "b"])
+    assert _files(root) == before
     args = ["replay-scan-recovery", FAILURE_ID,
             "--expected-resolution-id", decision.resolution_id, "--yes"]
     first = _json_outcome(root, args)
@@ -312,12 +315,13 @@ def _historical_case(root: Path) -> dict[str, object]:
     assert retry["submission_status"] == "unchanged" and _files(root) == after
     assert decision.resolution_metadata_path.read_bytes() == decision_bytes
     assert len(tuple(decision.resolution_metadata_path.parent.glob("*.json"))) == 1
-    # The real menu must permit safe cancellation without writing.
-    assert "Recover Retained Scan Pages" in _menu(root, ["b"])
-    assert _files(root) == after
-    assert "Confirm Retained Scan Recovery" in _menu(root, ["1", "n", "b"])
-    assert _files(root) == after
-    assert "Scan Recovery Result" in _menu(root, ["1", "y", "", "b"])
+    # Completed evidence is no longer an actionable recovery menu row.
+    completed_menu = _menu(root, ["b"])
+    assert "Recover Retained Scan Pages" in completed_menu
+    assert "Pages needing recovery: 0" in completed_menu
+    assert "Other outstanding attention: 0" in completed_menu
+    assert "View completed and closed records (1)" in completed_menu
+    assert "Recovered; ready for review" in _menu(root, ["v", "", "b"])
     assert _files(root) == after
     assert retained_path.is_file()
     resolve_scan_review_item(root, FAILURE_ID, action="deferred")
