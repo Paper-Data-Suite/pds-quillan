@@ -33,18 +33,11 @@ def _in_scope(
     *,
     unscoped_only: bool,
 ) -> bool:
-    failure = item.failure
     if unscoped_only:
-        return failure.class_id is None
+        return item.class_id is None or item.assignment_id is None
     if class_id is None:
         return True
-    # A previously unscoped failure may now have verified work provenance.
-    original = (failure.class_id, failure.assignment_id)
-    route = item.route_locator
-    return original == (class_id, assignment_id) or (
-        route is not None
-        and (route.class_id, route.work_id) == (class_id, assignment_id)
-    )
+    return (item.class_id, item.assignment_id) == (class_id, assignment_id)
 
 
 def _state_label(item: RecoveryInventoryItem) -> str:
