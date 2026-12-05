@@ -25,13 +25,17 @@ from quillan.post_dispatch_review_resolution import (
     resolve_post_dispatch_after_successful_retry,
     resolve_post_dispatch_review_occurrence,
 )
+from quillan.scan_recovery_inventory import (
+    RecoveryInventory,
+    RecoveryInventoryItem,
+    discover_scan_recovery_inventory,
+)
 from quillan.scan_review_resolution import (
     DEFAULT_RESOLUTION_MESSAGES,
     QuillanReviewItem,
     QuillanRouteOption,
     ScanReviewResolutionError,
     discover_scan_review_route_options,
-    discover_scan_review_items,
     resolve_scan_review_item,
 )
 from quillan.student_display import student_display_lookup
@@ -60,6 +64,46 @@ _POST_ACTION_LABELS = {
 }
 
 
+def _active_core_items(
+    inventory: RecoveryInventory,
+    class_id: str | None = None,
+    assignment_id: str | None = None,
+    *,
+    unscoped_only: bool = False,
+) -> tuple[RecoveryInventoryItem, ...]:
+    """Filter after globally verifying recovery identity and effective scope."""
+    return tuple(
+        item for item in inventory.items
+        if item.actionable and (
+            (item.class_id is None or item.assignment_id is None)
+            if unscoped_only
+            else class_id is None or (
+                item.class_id, item.assignment_id
+            ) == (class_id, assignment_id)
+        )
+    )
+
+
+def _can_record_core_decision(item: RecoveryInventoryItem) -> bool:
+    # An explicit routing disposition is distinct from recovery. For a blocked
+    # or ambiguous unresolved failure the teacher can still record a deliberate
+    # disposition, but cannot replay it from the recovery inventory.
+    return item.failure.latest_resolution_status != "resolved" and item.state in {
+        "route_selection_required", "deferred", "ambiguous", "blocked"
+    }
+
+
+def _handle_core_attention(
+    workspace_root: Path, item: RecoveryInventoryItem
+) -> None:
+    from quillan.scan_recovery_menu import _show_item_details
+
+    if _can_record_core_decision(item):
+        _resolve_core_item(workspace_root, item.failure, expected=item)
+    else:
+        _show_item_details(item)
+
+
 def launch_scan_review_resolution_menu(
     workspace_root: Path,
     class_id: str | None = None,
@@ -69,14 +113,11 @@ def launch_scan_review_resolution_menu(
     if (class_id is None) != (assignment_id is None):
         raise ValueError("class_id and assignment_id must be supplied together.")
     try:
-        core = discover_scan_review_items(
-            workspace_root,
-            class_id=class_id,
-            assignment_id=assignment_id,
-        )
+        inventory = discover_scan_recovery_inventory(workspace_root)
+        core = _active_core_items(inventory, class_id, assignment_id)
         if class_id is None or assignment_id is None:
             work_refs = set(_active_scan_review_work_refs(workspace_root))
-            for item in core.items:
+            for item in core:
                 if item.class_id is None or item.assignment_id is None:
                     continue
                 try:
@@ -85,7 +126,7 @@ def launch_scan_review_resolution_menu(
                     )
                 except (TypeError, ValueError):
                     continue
-            if not work_refs and not core.items:
+            if not work_refs and not core:
                 return _launch_core_review_menu(workspace_root)
             return _launch_global_scan_review_menu(
                 workspace_root,
@@ -97,14 +138,16 @@ def launch_scan_review_resolution_menu(
                 ),
                 has_unscoped=any(
                     item.class_id is None or item.assignment_id is None
-                    for item in core.items
+                    for item in core
                 ),
-                has_core=bool(core.items),
+                has_core=bool(core),
+                incomplete=not inventory.complete,
             )
         post = discover_post_dispatch_review_items(
             workspace_root, quillan_work_ref(class_id, assignment_id)
         )
-    except (ScanReviewResolutionError, PostDispatchReviewResolutionError) as error:
+    except (OSError, ValueError, RuntimeError, ScanReviewResolutionError,
+            PostDispatchReviewResolutionError) as error:
         from quillan.menu import clear_screen, pause_for_user, print_menu_header
 
         clear_screen()
@@ -115,7 +158,7 @@ def launch_scan_review_resolution_menu(
         return 1
     if not post.items:
         return _launch_core_review_menu(workspace_root, class_id, assignment_id)
-    if not core.items:
+    if not core and inventory.complete:
         return _launch_post_dispatch_review_menu(
             workspace_root, class_id, assignment_id
         )
@@ -128,6 +171,7 @@ def _launch_global_scan_review_menu(
     *,
     has_unscoped: bool,
     has_core: bool,
+    incomplete: bool = False,
 ) -> int:
     """Keep scoped, unscoped, and global Core review paths reachable."""
     from quillan.menu import clear_screen, print_menu_header
@@ -136,6 +180,8 @@ def _launch_global_scan_review_menu(
     while True:
         clear_screen()
         print_menu_header("Scan Review")
+        if incomplete:
+            print("Recovery discovery incomplete; additional problems may exist.")
         if work_refs:
             print("1. Select assignment-scoped problems")
         if has_unscoped:
@@ -254,7 +300,7 @@ def _launch_core_review_menu(
     *,
     unscoped_only: bool = False,
 ) -> int:
-    """List Core-owned items and write Core-owned resolutions."""
+    """Show actionable Core-linked work, not every unresolved history record."""
     from quillan.menu import clear_screen, pause_for_user, print_menu_header
     from quillan.menu_navigation import (
         NavigationChoice,
@@ -262,69 +308,45 @@ def _launch_core_review_menu(
         parse_navigation_choice,
         print_navigation_options,
     )
+    from quillan.scan_recovery_menu import _state_label, launch_scan_recovery_menu
 
     while True:
         clear_screen()
         print_menu_header("Resolve Scan Review Items")
+        print("Core routing decisions do not establish evidence recovery.")
+        print("Checking current recovery state...", flush=True)
         try:
-            discovery = discover_scan_review_items(
-                workspace_root,
-                class_id=class_id,
-                assignment_id=assignment_id,
+            inventory = discover_scan_recovery_inventory(workspace_root)
+            items = _active_core_items(
+                inventory, class_id, assignment_id, unscoped_only=unscoped_only
             )
-            if unscoped_only:
-                discovery = type(discovery)(
-                    items=tuple(
-                        item
-                        for item in discovery.items
-                        if item.class_id is None or item.assignment_id is None
-                    ),
-                    warnings=discovery.warnings,
-                )
-        except ScanReviewResolutionError as error:
+        except (OSError, ValueError, RuntimeError, ScanReviewResolutionError) as error:
             print(f"Error: {error}")
-            print()
             pause_for_user()
             return 1
-        if not discovery.items:
-            print("There are no unresolved or deferred scan review items.")
-            if discovery.warnings:
-                print(
-                    f"Skipped {len(discovery.warnings)} malformed or unreadable "
-                    "metadata file(s)."
-                )
-            print("R. Recover retained Core scan pages")
-            print("B. Back")
-            print()
-            choice = input("Select scan recovery or press Enter to return: ").strip()
-            if choice.casefold() == "r":
-                from quillan.scan_recovery_menu import launch_scan_recovery_menu
-
-                launch_scan_recovery_menu(
-                    workspace_root, class_id, assignment_id,
-                    unscoped_only=unscoped_only,
-                )
-                continue
-            return 0
-
-        for index, item in enumerate(discovery.items, start=1):
-            page = "" if item.source_page_number is None else f", page {item.source_page_number}"
-            print(
-                f"{index}. {item.source_filename}{page} — "
-                f"{item.failure_category} ({item.display_status})"
+        if not items and inventory.complete:
+            print("There are no actionable scan review items in this scope.")
+        if not inventory.complete:
+            print("Recovery discovery incomplete; additional problems may exist.")
+        for index, item in enumerate(items, start=1):
+            failure = item.failure
+            page = (
+                "" if failure.source_page_number is None
+                else f", page {failure.source_page_number}"
             )
-        if discovery.warnings:
             print(
-                f"\nSkipped {len(discovery.warnings)} malformed or unreadable "
-                "metadata file(s)."
+                f"{index}. {failure.source_filename}{page} — "
+                f"{failure.failure_category} ({failure.display_status}); "
+                f"{_state_label(item)}"
             )
+        if inventory.warnings:
+            print(f"Review discovery reported {len(inventory.warnings)} warning(s).")
         print("R. Recover retained Core scan pages")
+        print("Completed and closed records: use R, then V (read-only history).")
         print_navigation_options()
         print()
         choice = input("Select a review item: ").strip()
         if choice.casefold() == "r":
-            from quillan.scan_recovery_menu import launch_scan_recovery_menu
-
             launch_scan_recovery_menu(
                 workspace_root, class_id, assignment_id,
                 unscoped_only=unscoped_only,
@@ -333,17 +355,19 @@ def _launch_core_review_menu(
         navigation = parse_navigation_choice(choice)
         if choice == "" or navigation is NavigationChoice.BACK:
             return 0
-        if not choice.isdigit() or not 1 <= int(choice) <= len(discovery.items):
+        if not choice.isdigit() or not 1 <= int(choice) <= len(items):
             print(f"Invalid selection. {navigation_hint()}")
-            print()
             pause_for_user()
             continue
-
-        item = discovery.items[int(choice) - 1]
-        _resolve_core_item(workspace_root, item)
+        _handle_core_attention(workspace_root, items[int(choice) - 1])
 
 
-def _resolve_core_item(workspace_root: Path, item: QuillanReviewItem) -> None:
+def _resolve_core_item(
+    workspace_root: Path,
+    item: QuillanReviewItem,
+    *,
+    expected: RecoveryInventoryItem | None = None,
+) -> None:
     from quillan.menu import clear_screen, pause_for_user, print_menu_header
 
     action = _prompt_action(item)
@@ -365,6 +389,20 @@ def _resolve_core_item(workspace_root: Path, item: QuillanReviewItem) -> None:
     clear_screen()
     print_menu_header("Core Routing Review Result")
     try:
+        if expected is not None:
+            inventory = discover_scan_recovery_inventory(workspace_root)
+            matches = tuple(
+                current for current in inventory.items
+                if current.failure.failure_id == item.failure_id
+            )
+            if (
+                not inventory.complete
+                or matches != (expected,)
+                or not _can_record_core_decision(expected)
+            ):
+                raise ScanReviewResolutionError(
+                    "Current recovery state changed or is incomplete; refresh before saving."
+                )
         result = resolve_scan_review_item(
             workspace_root,
             item.failure_id,
@@ -374,7 +412,7 @@ def _resolve_core_item(workspace_root: Path, item: QuillanReviewItem) -> None:
             route_locator=None if route is None else route.locator,
             target=None if route is None else route.target,
         )
-    except ScanReviewResolutionError as error:
+    except (OSError, ValueError, RuntimeError, ScanReviewResolutionError) as error:
         print(f"Could not save the Core routing-review decision: {error}")
     else:
         print(f"Core routing-review item {result.resolution_status}.")
@@ -847,41 +885,63 @@ def _launch_combined_review_menu(
 ) -> int:
     from quillan.menu import clear_screen, pause_for_user, print_menu_header
     from quillan.menu_navigation import NavigationChoice, parse_navigation_choice
+    from quillan.scan_recovery_menu import _state_label, launch_scan_recovery_menu
 
     while True:
-        core = discover_scan_review_items(
-            workspace_root, class_id=class_id, assignment_id=assignment_id
-        )
-        post = discover_post_dispatch_review_items(
-            workspace_root, quillan_work_ref(class_id, assignment_id)
-        )
-        combined: tuple[tuple[str, QuillanReviewItem | PostDispatchReviewItem], ...] = (
-            *(("Core", item) for item in core.items),
-            *(("Post-dispatch", item) for item in post.items),
-        )
         clear_screen()
         print_menu_header("All Active Scan Problems")
-        if not combined:
-            print("There are no active scan problems for this assignment.")
-            print()
+        print("Checking current recovery state...", flush=True)
+        try:
+            inventory = discover_scan_recovery_inventory(workspace_root)
+            core = _active_core_items(inventory, class_id, assignment_id)
+            post = discover_post_dispatch_review_items(
+                workspace_root, quillan_work_ref(class_id, assignment_id)
+            )
+        except (OSError, ValueError, RuntimeError, ScanReviewResolutionError,
+                PostDispatchReviewResolutionError) as error:
+            print(f"Error: {error}")
             pause_for_user()
-            return 0
+            return 1
+        combined: tuple[
+            tuple[str, RecoveryInventoryItem | PostDispatchReviewItem], ...
+        ] = (
+            *(("Core", item) for item in core),
+            *(("Post-dispatch", item) for item in post.items),
+        )
+        complete = inventory.complete and not post.warnings
+        if not combined and complete:
+            print("There are no active scan problems for this assignment.")
+        if not complete:
+            print("Discovery incomplete; additional problems may exist.")
         for index, (source, item) in enumerate(combined, start=1):
-            if isinstance(item, QuillanReviewItem):
-                label = f"{item.source_filename}; {item.failure_category}"
+            if isinstance(item, RecoveryInventoryItem):
+                failure = item.failure
+                label = (
+                    f"{failure.source_filename}; {failure.failure_category}; "
+                    f"{_state_label(item)}"
+                )
             else:
                 occurrence = item.occurrence.occurrence
                 label = f"{occurrence.category}; {occurrence.student_id or 'assignment-level'}"
             print(f"{index}. {source}: {label}")
+        if inventory.warnings or post.warnings:
+            print(
+                "Review discovery reported "
+                f"{len(inventory.warnings) + len(post.warnings)} warning(s)."
+            )
+        print("R. Recover retained Core scan pages")
         print("B. Back")
         print()
         choice = input("Select a problem: ").strip()
         if choice == "" or parse_navigation_choice(choice) is NavigationChoice.BACK:
             return 0
+        if choice.casefold() == "r":
+            launch_scan_recovery_menu(workspace_root, class_id, assignment_id)
+            continue
         if choice.isdigit() and 1 <= int(choice) <= len(combined):
             _, selected = combined[int(choice) - 1]
-            if isinstance(selected, QuillanReviewItem):
-                _resolve_core_item(workspace_root, selected)
+            if isinstance(selected, RecoveryInventoryItem):
+                _handle_core_attention(workspace_root, selected)
             else:
                 _resolve_post_dispatch_item(workspace_root, selected)
 
