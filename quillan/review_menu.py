@@ -5856,7 +5856,10 @@ def _print_compact_assignment_dashboard(
         print(f"Attention required: {completion.attention_count}")
     print(f"Assembly needed: {routed['students_needing_assembly']}")
     print(f"Page problems: {page_problem_count}")
-    print(f"Active Core scan-review items: {scan_review['attention_items']}")
+    if dashboard.scan_review_available:
+        print(f"Outstanding scan-recovery attention: {scan_review['attention_items']}")
+    else:
+        print("Scan-recovery attention: unavailable or incomplete")
     print(f"Warnings: {len(dashboard.warnings)}")
 
 
