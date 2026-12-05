@@ -25,7 +25,11 @@ from quillan.response_page_observations import (
     load_contextual_response_page_observation,
 )
 from quillan.scan_recovery_historical import HistoricalEvidenceState, _read_evidence_state
-from quillan.scan_recovery_preflight import PreparedScanRecovery, prepare_scan_review_recovery
+from quillan.scan_recovery_preflight import (
+    PreparedScanRecovery,
+    _InventorySourceChecks,
+    _prepare_discovered_scan_recovery,
+)
 from quillan.scan_review_resolution import QuillanReviewItem, discover_scan_review_items
 from quillan.work_paths import (
     _is_link_like,
@@ -211,10 +215,12 @@ def _verified(
     )
 
 
-def _recorded(root: Path, failure: QuillanReviewItem) -> RecoveryInventoryItem:
+def _recorded(
+    root: Path, failure: QuillanReviewItem, source_checks: _InventorySourceChecks
+) -> RecoveryInventoryItem:
     try:
-        prepared = prepare_scan_review_recovery(
-            root, failure.failure_id, use_recorded_route=True
+        prepared = _prepare_discovered_scan_recovery(
+            root, failure, use_recorded_route=True, source_checks=source_checks
         )
         if failure.latest_resolution_path is None or (
             prepared.historical_resolution_id
@@ -234,6 +240,7 @@ def _legacy(
     root: Path,
     failure: QuillanReviewItem,
     observation: QuillanResponsePageObservation,
+    source_checks: _InventorySourceChecks,
 ) -> RecoveryInventoryItem:
     try:
         ref = quillan_work_ref(observation.class_id, observation.assignment_id)
@@ -257,8 +264,9 @@ def _legacy(
                 failure, "ambiguous",
                 reason="Candidate contradicts an originally known route or target.",
             )
-        prepared = prepare_scan_review_recovery(
-            root, failure.failure_id, route_locator=locator, target=target
+        prepared = _prepare_discovered_scan_recovery(
+            root, failure, route_locator=locator, target=target,
+            source_checks=source_checks,
         )
         return _verified(root, failure, prepared, "unique_physical_observation")
     except Exception:
@@ -291,6 +299,7 @@ def discover_scan_recovery_inventory(workspace_root: str | Path) -> RecoveryInve
     else:
         candidates, inspected = {}, 0
     coverage = not warnings
+    source_checks = _InventorySourceChecks()
     items: list[RecoveryInventoryItem] = []
     for failure in discovery.items:
         key = _failure_key(failure)
@@ -302,7 +311,7 @@ def discover_scan_recovery_inventory(workspace_root: str | Path) -> RecoveryInve
                     failure, "blocked", reason="Core resolution discovery is incomplete."
                 )
             else:
-                item = _recorded(root, failure)
+                item = _recorded(root, failure, source_checks)
         elif failure.latest_resolution_status == "deferred":
             item = RecoveryInventoryItem(failure, "deferred")
         elif key is None:
@@ -321,7 +330,7 @@ def discover_scan_recovery_inventory(workspace_root: str | Path) -> RecoveryInve
         elif not candidates.get(key):
             item = RecoveryInventoryItem(failure, "route_selection_required")
         else:
-            item = _legacy(root, failure, candidates[key][0])
+            item = _legacy(root, failure, candidates[key][0], source_checks)
         items.append(item)
 
     # Never quietly hide a page on the strength of a changed failure snapshot.
@@ -329,12 +338,16 @@ def discover_scan_recovery_inventory(workspace_root: str | Path) -> RecoveryInve
     after = discover_scan_review_items(root, include_resolved=True)
     if after != discovery:
         warnings.append("Core review state changed during recovery discovery; refresh.")
+    source_changed = not source_checks.unchanged()
+    if source_changed:
+        warnings.append("Retained source changed during recovery discovery; refresh.")
+    if after != discovery or source_changed:
         items = [
             replace(
                 item, state="blocked", association="none", route_locator=None,
                 target=None, observation_id=None, selected_evidence_id=None,
                 student_id=None, logical_page=None, resolution_id=None,
-                reason="Core review state changed during discovery.",
+                reason="Recovery authority changed during discovery; refresh.",
             )
             for item in items
         ]
