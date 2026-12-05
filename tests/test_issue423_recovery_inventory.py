@@ -20,7 +20,7 @@ from quillan.scan_recovery_inventory import (
 from quillan.scan_review_resolution import resolve_scan_review_item
 from quillan.submission_page_management import mark_submission_page_needs_rescan
 from tests.review_test_support import _write_assignment
-from tests.test_scan_recovery_assembly_issue419 import _prior_selected
+from tests.test_scan_recovery_assembly_issue419 import _prior_selected, _setup
 from tests.test_scan_recovery_dispatch_issue419 import _registry
 from tests.test_scan_recovery_preflight_issue419 import FAILURE_ID, _files, _fixture
 
@@ -155,3 +155,24 @@ def test_nonroute_resolution_remains_historical(tmp_path: Path) -> None:
     item = _only(root)
     assert item.state == "resolved_non_route"
     assert not item.actionable
+
+
+def test_persisted_but_unassembled_observation_is_actionable(tmp_path: Path) -> None:
+    root, _, _, _, persisted = _setup(tmp_path)
+    item = _only(root)
+    assert item.state == "assembly_pending"
+    assert item.association == "unique_physical_observation"
+    assert item.observation_id == persisted.persisted.observation.observation_id
+    assert item.actionable and item.recovery_required
+
+
+def test_missing_evidence_does_not_hide_failure(tmp_path: Path) -> None:
+    root, _, locator, target = _fixture(tmp_path)
+    _write_assignment(root, class_id=locator.class_id, assignment_id=locator.work_id)
+    result = recover_scan_review_page(
+        root, FAILURE_ID, route_locator=locator, target=target, registry=_registry()
+    )
+    result.persisted.persisted.evidence_path.unlink()
+    item = _only(root)
+    assert item.state == "blocked"
+    assert item.actionable and not item.recovery_required
