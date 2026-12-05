@@ -492,6 +492,12 @@ def discover_quillan_owned_review_items(
     source: QuillanReviewSource = QuillanReviewSource.BOTH,
     include_resolved_core: bool = False,
 ) -> QuillanOwnedReviewDiscovery:
+    """Combine typed occurrences; default Core subset is actionable recovery.
+
+    Core rows retain original immutable routing status. Use the recovery
+    inventory for evidence-state detail; include_resolved_core selects raw
+    forensic history. Post-dispatch occurrence semantics remain unchanged.
+    """
     if type(source) is not QuillanReviewSource:
         raise PostDispatchReviewError("source must be a QuillanReviewSource.")
     core_items: tuple[QuillanReviewItem, ...] = ()
@@ -499,13 +505,26 @@ def discover_quillan_owned_review_items(
     post_items: tuple[PersistedPostDispatchReviewOccurrence, ...] = ()
     post_warnings: tuple[str, ...] = ()
     if source in {QuillanReviewSource.CORE_ROUTING, QuillanReviewSource.BOTH}:
-        core = discover_scan_review_items(
-            workspace_root,
-            include_resolved=include_resolved_core,
-            class_id=work_ref.class_id,
-            assignment_id=work_ref.work_id,
-        )
-        core_items, core_warnings = core.items, core.warnings
+        if include_resolved_core:
+            # Explicit forensic history retains the raw Core reader contract.
+            core = discover_scan_review_items(
+                workspace_root,
+                include_resolved=True,
+                class_id=work_ref.class_id,
+                assignment_id=work_ref.work_id,
+            )
+            core_items, core_warnings = core.items, core.warnings
+        else:
+            # Lazy import: recovery itself depends on post-dispatch services.
+            from quillan.scan_recovery_inventory import discover_scan_recovery_inventory
+
+            inventory = discover_scan_recovery_inventory(workspace_root)
+            core_items = tuple(
+                item.failure for item in inventory.items
+                if item.actionable and (item.class_id, item.assignment_id)
+                == (work_ref.class_id, work_ref.work_id)
+            )
+            core_warnings = inventory.warnings
     if source in {QuillanReviewSource.POST_DISPATCH, QuillanReviewSource.BOTH}:
         post = discover_post_dispatch_review_occurrences(workspace_root, work_ref)
         post_items, post_warnings = post.items, post.warnings
