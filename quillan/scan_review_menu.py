@@ -127,7 +127,7 @@ def launch_scan_review_resolution_menu(
                 except (TypeError, ValueError):
                     continue
             if not work_refs and not core:
-                return _launch_core_review_menu(workspace_root)
+                return _launch_core_review_menu(workspace_root, initial_inventory=inventory)
             return _launch_global_scan_review_menu(
                 workspace_root,
                 tuple(
@@ -157,7 +157,9 @@ def launch_scan_review_resolution_menu(
         pause_for_user()
         return 1
     if not post.items:
-        return _launch_core_review_menu(workspace_root, class_id, assignment_id)
+        return _launch_core_review_menu(
+            workspace_root, class_id, assignment_id, initial_inventory=inventory
+        )
     if not core and inventory.complete:
         return _launch_post_dispatch_review_menu(
             workspace_root, class_id, assignment_id
@@ -299,6 +301,7 @@ def _launch_core_review_menu(
     assignment_id: str | None = None,
     *,
     unscoped_only: bool = False,
+    initial_inventory: RecoveryInventory | None = None,
 ) -> int:
     """Show actionable Core-linked work, not every unresolved history record."""
     from quillan.menu import clear_screen, pause_for_user, print_menu_header
@@ -310,13 +313,15 @@ def _launch_core_review_menu(
     )
     from quillan.scan_recovery_menu import _state_label, launch_scan_recovery_menu
 
+    inventory = initial_inventory
     while True:
         clear_screen()
         print_menu_header("Resolve Scan Review Items")
         print("Core routing decisions do not establish evidence recovery.")
-        print("Checking current recovery state...", flush=True)
         try:
-            inventory = discover_scan_recovery_inventory(workspace_root)
+            if inventory is None:
+                print("Checking current recovery state...", flush=True)
+                inventory = discover_scan_recovery_inventory(workspace_root)
             items = _active_core_items(
                 inventory, class_id, assignment_id, unscoped_only=unscoped_only
             )
@@ -351,6 +356,7 @@ def _launch_core_review_menu(
                 workspace_root, class_id, assignment_id,
                 unscoped_only=unscoped_only,
             )
+            inventory = None
             continue
         navigation = parse_navigation_choice(choice)
         if choice == "" or navigation is NavigationChoice.BACK:
@@ -359,7 +365,10 @@ def _launch_core_review_menu(
             print(f"Invalid selection. {navigation_hint()}")
             pause_for_user()
             continue
-        _handle_core_attention(workspace_root, items[int(choice) - 1])
+        selected = items[int(choice) - 1]
+        _handle_core_attention(workspace_root, selected)
+        if _can_record_core_decision(selected):
+            inventory = None
 
 
 def _resolve_core_item(
