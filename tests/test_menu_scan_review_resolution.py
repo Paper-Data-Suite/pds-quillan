@@ -91,7 +91,7 @@ def test_menu_scan_review_empty_state(
     assert main(["menu"]) == 0
 
     output = capsys.readouterr().out
-    assert "There are no unresolved or deferred scan review items." in output
+    assert "There are no actionable scan review items in this scope." in output
     assert not (tmp_path / "scans").exists()
     assert "archive" not in output.casefold()
 
