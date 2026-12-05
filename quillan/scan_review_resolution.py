@@ -247,8 +247,15 @@ def discover_scan_review_items(
     ):
         raise ScanReviewResolutionError("limit must be a positive integer.")
 
-    failures, failure_warnings = _load_failures(root)
-    resolutions, resolution_warnings = _load_resolutions(root, failures)
+    # Resolve linkage against all validated Core failures before applying
+    # Quillan ownership. Other modules share this append-only directory.
+    all_failures, failure_warnings = _load_failures(root, include_other_owners=True)
+    resolutions, resolution_warnings = _load_resolutions(root, all_failures)
+    failures = [
+        (failure, path)
+        for failure, path in all_failures
+        if _is_quillan_failure(failure)
+    ]
     latest_by_failure: dict[str, tuple[ScanResolutionMetadata, Path]] = {}
     for resolution, path in resolutions:
         current = latest_by_failure.get(resolution.failure_id)
@@ -404,7 +411,7 @@ def resolve_scan_review_item(
 
 
 def _load_failures(
-    root: Path,
+    root: Path, *, include_other_owners: bool = False,
 ) -> tuple[list[tuple[RoutingFailureMetadata, Path]], list[str]]:
     records: list[tuple[RoutingFailureMetadata, Path]] = []
     warnings: list[str] = []
@@ -430,7 +437,7 @@ def _load_failures(
         ) as error:
             warnings.append(f"Skipped unreadable review record {path.name}: {error}")
             continue
-        if not _is_quillan_failure(metadata):
+        if not include_other_owners and not _is_quillan_failure(metadata):
             continue
         records.append((metadata, path))
     return _reject_duplicate_failures(records, warnings), warnings
@@ -462,6 +469,18 @@ def _load_resolutions(
                     "resolution references an absent valid failure"
                 )
             _validate_resolution_linkage(root, metadata, failure)
+            if not _is_quillan_failure(failure):
+                # A linked foreign resolution is not an orphan. However, a
+                # foreign failure claiming a Quillan destination remains a
+                # diagnostic rather than silently disappearing.
+                if any(
+                    ref is not None and ref.module_id == QUILLAN_MODULE_ID
+                    for ref in (metadata.route_locator, metadata.target)
+                ):
+                    raise ScanResolutionMetadataError(
+                        "non-Quillan failure has a Quillan resolution route"
+                    )
+                continue
         except (
             OSError,
             UnicodeError,
