@@ -62,6 +62,19 @@ class RecoveryInventoryItem:
     reason: str | None = None
 
     @property
+    def class_id(self) -> str | None:
+        """Verified destination when known; otherwise original failure scope."""
+        if self.route_locator is not None:
+            return self.route_locator.class_id
+        return self.failure.class_id
+
+    @property
+    def assignment_id(self) -> str | None:
+        if self.route_locator is not None:
+            return self.route_locator.work_id
+        return self.failure.assignment_id
+
+    @property
     def actionable(self) -> bool:
         """Not an all-clear: candidates and blocked items still need attention."""
         return self.state not in {"ready_for_review", "resolved_non_route"}
