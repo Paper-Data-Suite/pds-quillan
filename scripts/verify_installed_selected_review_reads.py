@@ -210,7 +210,7 @@ def main() -> int:
     read_context_hooks.group_response_page_observations_by_student = (
         counted_observations
     )
-    dashboard_hooks.discover_scan_review_items = forbidden_scan
+    dashboard_hooks.discover_scan_recovery_inventory = forbidden_scan
     review_menu_hooks.list_assignment_submission_status = forbidden_legacy
     review_menu_hooks.build_student_review_status = forbidden_legacy
     review_menu_hooks.build_review_student_navigation = forbidden_legacy
