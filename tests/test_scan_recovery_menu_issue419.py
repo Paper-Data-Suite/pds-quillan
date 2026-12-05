@@ -196,7 +196,7 @@ def test_resolved_only_core_empty_state_still_reaches_historical_recovery(
     _inputs(monkeypatch, ["r", "b", ""])
     assert scan_review_menu.launch_scan_review_resolution_menu(root) == 0
     output = capsys.readouterr().out
-    assert "There are no unresolved or deferred scan review items." in output
+    assert "All Core routing problems" in output
     assert "Recorded route; evidence missing" in output
 
 
