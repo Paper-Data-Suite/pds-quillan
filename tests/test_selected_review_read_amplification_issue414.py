@@ -270,7 +270,7 @@ def test_representative_30_student_redraw_has_one_strict_evidence_pass(
     )
     monkeypatch.setattr(
         dashboard_module,
-        "discover_scan_review_items",
+        "discover_scan_recovery_inventory",
         unexpected_scan,
     )
     monkeypatch.setattr(
