@@ -35,7 +35,7 @@ def test_routine_queue_does_not_discover_scan_review_items(
 
     monkeypatch.setattr(
         dashboard_module,
-        "discover_scan_review_items",
+        "discover_scan_recovery_inventory",
         unexpected_scan_discovery,
     )
 
@@ -64,11 +64,11 @@ def test_full_dashboard_still_discovers_scan_review_items_by_default(
     ) -> SimpleNamespace:
         nonlocal calls
         calls += 1
-        return SimpleNamespace(items=(), warnings=())
+        return SimpleNamespace(items=(), warnings=(), complete=True)
 
     monkeypatch.setattr(
         dashboard_module,
-        "discover_scan_review_items",
+        "discover_scan_recovery_inventory",
         counted_scan_discovery,
     )
 
@@ -96,7 +96,7 @@ def test_explicit_scan_exclusion_never_calls_scan_discovery(
 
     monkeypatch.setattr(
         dashboard_module,
-        "discover_scan_review_items",
+        "discover_scan_recovery_inventory",
         unexpected_scan_discovery,
     )
 
@@ -112,6 +112,8 @@ def test_explicit_scan_exclusion_never_calls_scan_discovery(
         ("unresolved", 0),
         ("deferred", 0),
         ("metadata_warning_count", 0),
+        ("recovery_required", 0),
+        ("other_attention", 0),
     )
     assert "scan_review_unavailable" not in {
         warning.code for warning in dashboard.warnings
