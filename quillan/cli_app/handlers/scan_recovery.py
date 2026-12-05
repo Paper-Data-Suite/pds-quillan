@@ -23,14 +23,13 @@ from quillan.scan_recovery_completion import (
 )
 from quillan.scan_recovery_historical import (
     HistoricalScanRecoveryError,
-    discover_historical_scan_recoveries,
     replay_historical_scan_recovery,
 )
 from quillan.scan_recovery_preflight import (
     PreparedScanRecovery,
     prepare_scan_review_recovery,
 )
-from quillan.scan_review_resolution import discover_scan_review_items
+from quillan.scan_recovery_inventory import discover_scan_recovery_inventory
 
 _SCHEMA_VERSION = "1"
 
@@ -147,38 +146,34 @@ def _completion_document(
 
 
 def handle_list_scan_recoveries(args: argparse.Namespace) -> int:
-    """List active and historical items with provenance-aware states, read-only."""
+    """List current verified recovery states and history without writes."""
     try:
         root = resolve_workspace_root()
-        scan = discover_scan_review_items(root, include_resolved=True)
-        historical = discover_historical_scan_recoveries(root)
-        by_failure = {item.failure_id: item for item in historical.items}
-        items: list[dict[str, Any]] = []
-        for item in scan.items:
-            state: str
-            if item.latest_resolution_status == "resolved":
-                recorded = by_failure.get(item.failure_id)
-                if recorded is None:
-                    continue  # Other resolved teacher decisions are not routes.
-                state = recorded.state
-                resolution_id = recorded.resolution_id
-                evidence_id = recorded.observation_id
-            else:
-                state = "route_selection_required"
-                resolution_id = None
-                evidence_id = None
-            items.append({
-                "failure_id": item.failure_id,
-                "failure_category": item.failure_category,
-                "routing_status": item.display_status,
-                "recovery_state": state,
-                "source_page_number": item.source_page_number,
-                "class_id": item.class_id,
-                "assignment_id": item.assignment_id,
-                "historical_resolution_id": resolution_id,
-                "evidence_id": evidence_id,
-            })
-        warnings = list(dict.fromkeys((*scan.warnings, *historical.warnings)))
+        inventory = discover_scan_recovery_inventory(root)
+        items: list[dict[str, Any]] = [
+            {
+                "failure_id": item.failure.failure_id,
+                "failure_category": item.failure.failure_category,
+                "routing_status": item.failure.display_status,
+                "recovery_state": item.state,
+                "source_page_number": item.failure.source_page_number,
+                "class_id": item.failure.class_id,
+                "assignment_id": item.failure.assignment_id,
+                "effective_class_id": item.class_id,
+                "effective_assignment_id": item.assignment_id,
+                "historical_resolution_id": item.resolution_id,
+                "evidence_id": item.observation_id,
+                "association": item.association,
+                "actionable": item.actionable,
+                "recovery_required": item.recovery_required,
+                "reason": item.reason,
+            }
+            for item in inventory.items
+        ]
+        warnings = list(inventory.warnings)
+        recovery_count = sum(item.recovery_required for item in inventory.items)
+        attention_count = sum(item.actionable for item in inventory.items)
+        closed_count = len(items) - attention_count
     except (OSError, ValueError, RuntimeError) as error:
         return _error(args, "list", error)
     if args.format == "json":
@@ -188,18 +183,35 @@ def handle_list_scan_recoveries(args: argparse.Namespace) -> int:
             "status": "ok",
             "items": items,
             "warnings": warnings,
+            "complete": inventory.complete,
+            "counts": {
+                "recovery_required": recovery_count,
+                "other_attention": attention_count - recovery_count,
+                "completed_or_closed": closed_count,
+            },
         })
     else:
         print("Scan recovery inventory (read-only)")
-        for row in items:
-            print(f"{row['failure_id']}: {row['recovery_state']} "
-                  f"(physical page {row['source_page_number']})")
-            if row["historical_resolution_id"] is not None:
-                print(f"  Recorded route: {row['historical_resolution_id']}")
-        if not items:
-            print("No eligible scan recovery items.")
+        for label, rows in (
+            ("Recovery required", [row for row in items if row["recovery_required"]]),
+            ("Other attention", [
+                row for row in items
+                if row["actionable"] and not row["recovery_required"]
+            ]),
+            ("Completed or closed history", [
+                row for row in items if not row["actionable"]
+            ]),
+        ):
+            print(f"{label}: {len(rows)}")
+            for row in rows:
+                print(f"  {row['failure_id']}: {row['recovery_state']} "
+                      f"(physical page {row['source_page_number']})")
+                if row["historical_resolution_id"] is not None:
+                    print(f"    Recorded route: {row['historical_resolution_id']}")
+        if not inventory.complete:
+            print("Discovery incomplete; absence of an item is not an all-clear.")
         if warnings:
-            print(f"Warning: {len(warnings)} invalid scan-review record(s) skipped.")
+            print(f"Warning: {len(warnings)} discovery warning(s).")
     return 0
 
 
