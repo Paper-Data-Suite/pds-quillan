@@ -66,6 +66,31 @@ scan_review_items, warnings
 `routed_evidence`, `reviews`, `minimum_requirements`, `feedback_exports`, and
 `scan_review`. Fixed state groups remain present even when every count is zero.
 
+### Retained scan recovery attention (#423)
+
+The scan-review summary and rows use Quillan's canonical recovery inventory, not
+the raw set of unresolved Core routing decisions. The original Core status is
+retained separately from current evidence state. Completed review-ready evidence
+and non-route closed decisions are excluded from actionable counts; they remain
+available through recovery history (R then V from Scan Review) and the raw Core
+routing CLI. Verified destination scope is used for recovered unscoped failures.
+A page with candidate evidence needing selection remains attention, not recovery.
+The additive summary fields `recovery_required` and `other_attention` partition
+`attention_items`; rows expose `recovery_state` and `recovery_required`.
+`unresolved` and `deferred` count the original Core statuses among actionable
+rows, not the entire historical population. Incomplete inventory sets
+`available=false` and retains diagnostics; counts are not an all-clear.
+
+The canonical inventory performs no writes and legacy associations require exact
+retained source identity and unique observation provenance. An association is
+not a historical failure-specific route decision. Ambiguous, blocked and
+incomplete states remain visible. Core routing decisions and recovery execution
+require separate explicit confirmation; current recovery state is checked again
+before an interactive write. The raw `list-scan-review` reader and explicit
+resolution APIs retain their historical routing-disposition semantics.
+Routine student navigation excludes scan inventory discovery entirely.
+
+
 Each student has stable `student_id`, `display_name`, `roster_status`,
 `routed_evidence_present`, `needs_assembly`, `submission`, `review`, `exports`,
 and `warnings` keys. Submission objects include status, canonical path, stored
