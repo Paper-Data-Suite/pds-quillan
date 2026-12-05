@@ -201,7 +201,7 @@ Export pending: Z
 Attention required: A
 Assembly needed: B
 Page problems: C
-Active Core scan-review items: D
+Outstanding scan-recovery attention: D
 Warnings: W
 ```
 
