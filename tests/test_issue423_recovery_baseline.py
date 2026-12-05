@@ -16,7 +16,7 @@ from tests.test_scan_recovery_dispatch_issue419 import _registry
 from tests.test_scan_recovery_preflight_issue419 import FAILURE_ID, _files, _fixture
 
 
-def test_baseline_unresolved_recovery_is_reviewable_but_still_listed(
+def test_baseline_unresolved_recovery_is_reviewable_and_not_listed(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -53,11 +53,13 @@ def test_baseline_unresolved_recovery_is_reviewable_but_still_listed(
     assert report["matching_core_states"] == {"unresolved": 1}
     assert _files(root) == after
 
-    # Characterization of the defect, not desired behavior. In the corrective
-    # slice reverse this assertion and add fresh-process/restart coverage.
+    # The original Core failure remains, but the recovery menu excludes it.
     monkeypatch.setattr("builtins.input", lambda _prompt: "b")
     assert launch_scan_recovery_menu(root) == 0
-    assert "route selection required (unresolved)" in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert "Pages needing recovery: 0" in output
+    assert "Other outstanding attention: 0" in output
+    assert retained.source_filename not in output
     assert _files(root) == after
 
     serialized = json.dumps(report)
