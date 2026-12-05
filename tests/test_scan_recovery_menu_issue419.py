@@ -95,7 +95,7 @@ def test_historical_resolved_route_is_exposed_and_replayed_without_new_decision(
     prompts = _inputs(monkeypatch, ["1", "y", "", "b"])
     assert recovery_menu.launch_scan_recovery_menu(root) == 0
     output = capsys.readouterr().out
-    assert "recorded route: evidence_missing" in output
+    assert "Recorded route; evidence missing" in output
     assert f"Recorded decision: {resolution.resolution_id}" in output
     assert "ready_for_review" in output
     assert "Use this registered route? [y/N]: " not in prompts
@@ -116,9 +116,12 @@ def test_historical_already_recovered_status_is_not_mistaken_for_core_decision(
         root, FAILURE_ID, use_recorded_route=True, registry=_registry()
     )
     before = _files(root)
-    _inputs(monkeypatch, ["1", "n", "b"])
+    _inputs(monkeypatch, ["b"])
     assert recovery_menu.launch_scan_recovery_menu(root) == 0
-    assert "recorded route: ready_for_review" in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert "Pages needing recovery: 0" in output
+    assert "Other outstanding attention: 0" in output
+    assert "View completed and closed records (1)" in output
     assert _files(root) == before
 
 
@@ -135,8 +138,8 @@ def test_blocked_historical_evidence_cannot_be_replayed_from_menu(
     prompts = _inputs(monkeypatch, ["1", "", "b"])
     assert recovery_menu.launch_scan_recovery_menu(root) == 0
     output = capsys.readouterr().out
-    assert "recorded route: blocked" in output
-    assert "Historical Scan Recovery Blocked" in output
+    assert "Verification blocked; investigate" in output
+    assert "Scan Recovery Details" in output
     assert "Recover this exact retained page? [y/N]: " not in prompts
     assert _files(root) == before
 
@@ -194,7 +197,7 @@ def test_resolved_only_core_empty_state_still_reaches_historical_recovery(
     assert scan_review_menu.launch_scan_review_resolution_menu(root) == 0
     output = capsys.readouterr().out
     assert "There are no unresolved or deferred scan review items." in output
-    assert "recorded route: evidence_missing" in output
+    assert "Recorded route; evidence missing" in output
 
 
 def test_unscoped_only_recovery_listing_does_not_show_other_scoped_failures(
