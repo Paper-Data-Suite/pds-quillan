@@ -89,6 +89,8 @@ def _show_item_details(item: RecoveryInventoryItem) -> None:
     if item.state in {"selection_needed", "teacher_action_needed"}:
         print("Return to assignment review and Open Evidence for this student/page.")
         print("Use evidence management to inspect or select the existing evidence.")
+    elif item.recovery_required:
+        print("Use Recover Retained Scan Pages to complete this recovery.")
     elif item.state == "deferred":
         print("Review the deferred decision in Core routing review before proceeding.")
     elif item.state in {"blocked", "ambiguous"}:
