@@ -27,6 +27,11 @@ from quillan.menu_navigation import (
     parse_navigation_choice,
     print_navigation_options,
 )
+from quillan.notes_handoff import (
+    handle_session_notes_choice,
+    interactive_notes_session,
+    print_session_notes_notice,
+)
 from quillan.submission_status import list_assignment_submission_status
 
 WorkspaceShowHandler = Callable[[], int]
@@ -120,6 +125,11 @@ def print_menu_help() -> None:
     print()
     print("Workspace settings:")
     print("  Show, select, or validate the shared Paper Data Suite workspace.")
+    print()
+    print("Notes & Tasks:")
+    print("  In interactive Home and Review Student Work, enter :notes.")
+    print("  Shared workspace Notes are separate from student review notes.")
+    print("  Direct Notes commands: pds-core notes --help")
     print()
     print("Complete direct help:")
     print("  quillan --help")
@@ -708,16 +718,21 @@ def launch_menu(
             clear_screen()
             print_menu_header()
             _rebind_session_workspace(context)
+            print_session_notes_notice(context)
             print_session_context(context)
             print("1. Assignment Management")
             print("2. Review Student Work")
             print("3. Roster Management")
             print("4. Workspace Settings")
             print("5. Help")
+            if interactive_notes_session():
+                print("6. Notes & Tasks (:notes)")
             print("Q. Quit")
             print()
 
             choice = input("Select an option: ").strip()
+            if handle_session_notes_choice(choice, context, at_home=True):
+                continue
             navigation = parse_navigation_choice(
                 choice, allow_back=False, allow_main_menu=False
             )

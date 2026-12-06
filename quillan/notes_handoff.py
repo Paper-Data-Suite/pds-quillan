@@ -17,6 +17,7 @@ from uuid import uuid4
 
 if TYPE_CHECKING:
     from pds_core.teacher_context import SharedTeacherMenuResult
+    from quillan.menu_context import MenuSessionContext
 
 REQUIRED_NOTES_CAPABILITIES = frozenset({
     "terminal.notes_command.v1", "notes.records.v1", "notes.menu.v1",
@@ -173,3 +174,82 @@ def visit_notes(
     return NotesVisit(
         disposition, f"{result.message} {durability_message}", result
     )
+
+
+def _refresh_session_context(context: MenuSessionContext) -> str | None:
+    """Reload the selected workspace and its remembered class/work, without writes."""
+    from pds_core.classes import load_class_roster
+    from pds_core.rosters import RosterError
+    from pds_core.workspace import WorkspaceRootError, resolve_workspace_root
+    from quillan.menu_context import revalidate_menu_context
+
+    try:
+        root = resolve_workspace_root()
+        if not root.is_dir():
+            raise WorkspaceRootError("Workspace directory unavailable")
+        validation = revalidate_menu_context(context, root)
+        if context.class_id is not None:
+            load_class_roster(root, context.class_id)
+        return validation.message
+    except (WorkspaceRootError, RosterError, OSError, ValueError):
+        context.clear_selection()
+        context.workspace_root = None
+        return "Workspace or class context could not be verified. Select it again."
+
+
+def print_session_notes_notice(context: MenuSessionContext) -> None:
+    """Display the one-shot result on the destination screen, after clearing."""
+    if context.notes_notice is not None:
+        print(context.notes_notice)
+        print()
+        context.notes_notice = None
+
+
+def handle_session_notes_choice(
+    choice: str,
+    context: MenuSessionContext,
+    *,
+    at_home: bool = False,
+) -> bool:
+    """Handle only a safe hub choice and refresh context on every return.
+
+    Only the home menu owns numeric option 6. Other screens must not call
+    this helper unless they have explicitly adopted the Notes boundary.
+    """
+    from quillan.menu_navigation import QuitQuillan, ReturnToMainMenu
+
+    token = ":notes" if at_home and choice == "6" else choice
+    if token.strip().casefold() != ":notes" or not interactive_notes_session():
+        return False
+
+    previous_root = context.workspace_root
+    before_message = _refresh_session_context(context)
+    if context.workspace_root is None or (
+        previous_root is not None and previous_root != context.workspace_root
+    ):
+        context.notes_notice = (
+            before_message or "The selected workspace changed. Reopen Notes."
+        )
+        return True
+
+    visit = visit_notes(
+        token, workspace_root=context.workspace_root,
+        interactive=True, allow_notes=True,
+        read_line=sys.stdin.readline, output=sys.stdout, error_output=sys.stderr,
+    )
+    if visit is None:
+        return False
+
+    after_message = _refresh_session_context(context)
+    if visit.disposition is NotesReturn.RESELECT:
+        context.clear_selection()
+    context.notes_notice = " ".join(
+        message for message in (before_message, visit.message, after_message)
+        if message
+    )
+    if visit.disposition is NotesReturn.QUIT:
+        print_session_notes_notice(context)
+        raise QuitQuillan
+    if visit.disposition is NotesReturn.MAIN_MENU and not at_home:
+        raise ReturnToMainMenu
+    return True

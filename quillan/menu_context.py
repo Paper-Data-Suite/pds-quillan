@@ -25,6 +25,7 @@ class MenuSessionContext:
     workspace_root: Path | None = None
     class_id: str | None = None
     assignment_id: str | None = None
+    notes_notice: str | None = None
 
     def __post_init__(self) -> None:
         if self.assignment_id is not None and self.class_id is None:

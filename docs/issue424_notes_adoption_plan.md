@@ -118,3 +118,20 @@ All handled visits require caller refresh or reselection; the adapter does
 not validate the caller's academic context. C–E will wire and qualify
 individual loops, including display of result messages before redraw.
 No menu has been enabled in B2.
+
+
+## C — Home and review hub
+
+Home retains 1–5 and Q; interactive option 6 and the exact :notes token
+open Core Notes. Review Student Work retains its existing options and
+uses :notes only. Both use the same helper, which resolves and revalidates
+the workspace before and after a visit, reloads the remembered class
+roster and canonical assignment, clears invalid selections, and displays
+a one-shot result after the next screen clear. A workspace switch detected
+before invocation requires reopening; a switch during the invocation
+invalidates old selections. No student or work hints enter Core.
+Home M redraws locally, hub M unwinds through the existing main-menu
+exception, Q follows the existing quit exception. No Notes interception
+or advertising in redirected/noninteractive menus. All other sites remain
+disabled pending D/E. Existing Home/Review menu behavior for local choices
+is unchanged; Notes scope is the selected workspace, not individual review.

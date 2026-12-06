@@ -241,6 +241,11 @@ from quillan.menu_context import (
     print_session_context,
     revalidate_menu_context,
 )
+from quillan.notes_handoff import (
+    handle_session_notes_choice,
+    interactive_notes_session,
+    print_session_notes_notice,
+)
 from quillan.menu_navigation import (
     NavigationChoice,
     navigation_hint,
@@ -278,14 +283,19 @@ def launch_review_student_work_menu(
         while True:
             clear_screen()
             print_menu_header("Review Student Work")
+            print_session_notes_notice(context)
             print_session_context(context)
             print("1. Assignment Review Actions")
             print("2. Scan Intake / Route Paper Responses")
             print("C. Manage active context")
             print("R. Resolve Scan Review Items")
+            if interactive_notes_session():
+                print(":notes. Notes & Tasks")
             print_navigation_options()
             print()
             choice = input("Select an option: ").strip()
+            if handle_session_notes_choice(choice, context):
+                continue
             navigation = parse_navigation_choice(choice)
             print()
 
