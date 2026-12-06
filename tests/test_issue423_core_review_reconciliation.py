@@ -118,7 +118,7 @@ def test_new_evidence_invalidates_pending_core_decision(
 ) -> None:
     root, _, locator, target = _ready(tmp_path)
 
-    def external_recovery(*_args, **_kwargs):
+    def external_recovery(*_args: object, **_kwargs: object) -> bool:
         recover_scan_review_page(
             root, FAILURE_ID, route_locator=locator, target=target, registry=_registry()
         )
