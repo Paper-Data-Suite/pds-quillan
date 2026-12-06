@@ -15,6 +15,8 @@ import sys
 from typing import TYPE_CHECKING, TextIO
 from uuid import uuid4
 
+from quillan.menu_navigation import QuitQuillan, ReturnToMainMenu
+
 if TYPE_CHECKING:
     from pds_core.teacher_context import SharedTeacherMenuResult
     from quillan.menu_context import MenuSessionContext
@@ -216,8 +218,6 @@ def handle_session_notes_choice(
     Only the home menu owns numeric option 6. Other screens must not call
     this helper unless they have explicitly adopted the Notes boundary.
     """
-    from quillan.menu_navigation import QuitQuillan, ReturnToMainMenu
-
     token = ":notes" if at_home and choice == "6" else choice
     if token.strip().casefold() != ":notes" or not interactive_notes_session():
         return False
@@ -253,3 +253,110 @@ def handle_session_notes_choice(
     if visit.disposition is NotesReturn.MAIN_MENU and not at_home:
         raise ReturnToMainMenu
     return True
+
+
+class ScopedNotesMainMenu(ReturnToMainMenu):
+    """Unwind stale scoped screens, preserving the Notes result at Home."""
+
+    def __init__(self, notice: str, *, clear_selection: bool) -> None:
+        super().__init__(notice)
+        self.notice = notice
+        self.clear_selection = clear_selection
+
+
+def _check_notes_scope(
+    workspace_root: Path, class_id: str | None, assignment_id: str | None,
+    student_id: str | None,
+) -> bool:
+    """Validate current workspace and exact scope; return roster membership.
+
+    A missing selected student can return to a refreshed parent in the same
+    assignment. An invalid workspace/class/assignment cannot.
+    """
+    from pds_core.classes import load_class_roster
+    from pds_core.rosters import RosterError
+    from pds_core.workspace import WorkspaceRootError, resolve_workspace_root
+    from quillan.record_context import (
+        QuillanRecordContextError,
+        load_quillan_assignment_context,
+    )
+    from quillan.work_paths import quillan_work_ref
+
+    try:
+        selected = resolve_workspace_root()
+        if selected != workspace_root or not selected.is_dir():
+            raise WorkspaceRootError("Selected workspace changed or is unavailable")
+        if assignment_id is not None and class_id is None:
+            raise ValueError("Assignment scope requires class")
+        if student_id is not None and assignment_id is None:
+            raise ValueError("Student scope requires assignment")
+        if class_id is None:
+            return True
+        roster = load_class_roster(workspace_root, class_id)
+        if assignment_id is not None:
+            load_quillan_assignment_context(
+                workspace_root, quillan_work_ref(class_id, assignment_id)
+            )
+        return student_id is None or any(
+            student.student_id == student_id for student in roster.students
+        )
+    except (WorkspaceRootError, RosterError, QuillanRecordContextError,
+            OSError, ValueError) as error:
+        raise ScopedNotesMainMenu(
+            "The selected workspace, class or assignment could not be verified. "
+            "Select the review context again.",
+            clear_selection=True,
+        ) from error
+
+
+def handle_scoped_notes_choice(
+    choice: str,
+    workspace_root: Path,
+    class_id: str | None = None,
+    assignment_id: str | None = None,
+    student_id: str | None = None,
+) -> NotesVisit | None:
+    """Handle an explicitly enabled scoped choice; never retain academic reads.
+
+    The caller discards its existing dashboard or student read context after
+    a visit and redraws from current records. RESELECT returned here means
+    only that the student no longer belongs to the otherwise valid roster.
+    Other unsafe or uncertain returns unwind the entire scoped workflow.
+    """
+    if choice.strip().casefold() != ":notes" or not interactive_notes_session():
+        return None
+    if not _check_notes_scope(workspace_root, class_id, assignment_id, student_id):
+        return NotesVisit(
+            NotesReturn.RESELECT,
+            "The selected student is no longer in the active roster. "
+            "Select a student again; Notes was not opened.",
+        )
+    visit = visit_notes(
+        choice, workspace_root=workspace_root, interactive=True, allow_notes=True,
+        read_line=sys.stdin.readline, output=sys.stdout, error_output=sys.stderr,
+    )
+    if visit is None:
+        return None
+    if visit.disposition is NotesReturn.QUIT:
+        print(visit.message)
+        raise QuitQuillan
+    try:
+        student_current = _check_notes_scope(
+            workspace_root, class_id, assignment_id, student_id
+        )
+    except ScopedNotesMainMenu as error:
+        raise ScopedNotesMainMenu(
+            f"{visit.message} {error.notice}", clear_selection=True,
+        ) from error
+    if visit.disposition is NotesReturn.MAIN_MENU:
+        raise ScopedNotesMainMenu(visit.message, clear_selection=False)
+    if visit.disposition is NotesReturn.RESELECT:
+        raise ScopedNotesMainMenu(visit.message, clear_selection=True)
+    if not student_current:
+        return NotesVisit(
+            NotesReturn.RESELECT,
+            f"{visit.message} The selected student is no longer in the active "
+            "roster. Select a student again.",
+            visit.result,
+        )
+    return visit

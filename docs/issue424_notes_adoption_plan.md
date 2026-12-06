@@ -135,3 +135,26 @@ exception, Q follows the existing quit exception. No Notes interception
 or advertising in redirected/noninteractive menus. All other sites remain
 disabled pending D/E. Existing Home/Review menu behavior for local choices
 is unchanged; Notes scope is the selected workspace, not individual review.
+
+
+## D — Scoped assignment and selected-student summaries
+
+Four additional exact choices adopt the shared Notes boundary: the
+assignment dashboard and all three selected-student summary states. The
+scoped helper compares the selected Core workspace with the caller's
+explicit workspace, loads the exact class roster and canonical assignment
+before and after the visit, and checks active membership for a selected
+student. No structured student, class or assignment information is sent
+to Notes. No prepared write is suspended.
+
+Normal Back/cancel/failure returns discard the old dashboard, selected
+read context, navigation, continuation, submission status and evidence
+state and redraw using the existing fresh readers. No second full routed
+evidence inspection is introduced. A changed/unavailable workspace,
+class or assignment, or an uncertain handoff, unwinds to Home with a
+visible result and cleared stale selection. Removed/unrostered students
+return to the freshly rebuilt parent with a reselection notice. The
+exceptional reselection path requires acknowledgement; normal Back does
+not. M and Q retain existing global navigation. All numeric choices,
+N/W/P/C/A/O/E and local teacher-note authoring remain unchanged. All
+child data-entry, confirmation, picker and draft prompts are excluded.

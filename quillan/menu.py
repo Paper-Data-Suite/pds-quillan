@@ -28,6 +28,7 @@ from quillan.menu_navigation import (
     print_navigation_options,
 )
 from quillan.notes_handoff import (
+    ScopedNotesMainMenu,
     handle_session_notes_choice,
     interactive_notes_session,
     print_session_notes_notice,
@@ -127,7 +128,8 @@ def print_menu_help() -> None:
     print("  Show, select, or validate the shared Paper Data Suite workspace.")
     print()
     print("Notes & Tasks:")
-    print("  In interactive Home and Review Student Work, enter :notes.")
+    print("  Enter :notes in Home, Review Student Work, assignment review,")
+    print("  or the selected-student review summary (interactive sessions).")
     print("  Shared workspace Notes are separate from student review notes.")
     print("  Direct Notes commands: pds-core notes --help")
     print()
@@ -764,7 +766,11 @@ def launch_menu(
                 print("Invalid selection. Please choose a listed option or Q.")
                 print()
                 pause_for_user()
-    except ReturnToMainMenu:
+    except ReturnToMainMenu as request:
+        if isinstance(request, ScopedNotesMainMenu):
+            if request.clear_selection:
+                context.clear_selection()
+            context.notes_notice = request.notice
         return launch_menu(
             workspace_show,
             workspace_set,
