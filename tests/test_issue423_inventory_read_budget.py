@@ -9,11 +9,12 @@ import pytest
 
 import quillan.scan_recovery_inventory as inventory_module
 import quillan.scan_recovery_preflight as preflight
+from quillan.retained_scan_pages import retained_source_page_count
 from quillan.scan_recovery_completion import recover_scan_review_page
+from quillan.scan_recovery_historical import HistoricalEvidenceState, _read_evidence_state
 from quillan.scan_recovery_inventory import discover_scan_recovery_inventory
 from quillan.scan_recovery_preflight import prepare_scan_review_recovery
-from quillan.scan_recovery_historical import HistoricalEvidenceState
-from quillan.scan_review_resolution import QuillanReviewDiscovery
+from quillan.scan_review_resolution import QuillanReviewDiscovery, discover_scan_review_items
 from tests.review_test_support import _write_assignment
 from tests.test_scan_recovery_dispatch_issue419 import _registry
 from tests.test_scan_recovery_preflight_issue419 import FAILURE_ID, _files, _fixture
@@ -28,7 +29,7 @@ def test_inventory_does_not_repeat_global_discovery_per_item(
         root, FAILURE_ID, route_locator=locator, target=target, registry=_registry()
     )
     before = _files(root)
-    real_discover = inventory_module.discover_scan_review_items
+    real_discover = discover_scan_review_items
     calls = 0
 
     def counted(*args: Any, **kwargs: Any) -> QuillanReviewDiscovery:
@@ -55,7 +56,7 @@ def test_source_proof_shared_within_call_but_not_public_preflight(
     hashes = 0
     counts = 0
     real_hash = preflight._sha256_file
-    real_count = preflight.retained_source_page_count
+    real_count = retained_source_page_count
 
     def counted_hash(path: Path) -> str:
         nonlocal hashes
@@ -88,7 +89,7 @@ def test_source_change_before_inventory_return_blocks_ready_state(
     recover_scan_review_page(
         root, FAILURE_ID, route_locator=locator, target=target, registry=_registry()
     )
-    original = inventory_module._read_evidence_state
+    original = _read_evidence_state
 
     def changed(*args: Any, **kwargs: Any) -> tuple[HistoricalEvidenceState, str | None]:
         state = original(*args, **kwargs)
