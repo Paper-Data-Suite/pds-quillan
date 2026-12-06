@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any, NoReturn
 
 import pytest
 
@@ -11,6 +12,8 @@ import quillan.scan_recovery_preflight as preflight
 from quillan.scan_recovery_completion import recover_scan_review_page
 from quillan.scan_recovery_inventory import discover_scan_recovery_inventory
 from quillan.scan_recovery_preflight import prepare_scan_review_recovery
+from quillan.scan_recovery_historical import HistoricalEvidenceState
+from quillan.scan_review_resolution import QuillanReviewDiscovery
 from tests.review_test_support import _write_assignment
 from tests.test_scan_recovery_dispatch_issue419 import _registry
 from tests.test_scan_recovery_preflight_issue419 import FAILURE_ID, _files, _fixture
@@ -28,12 +31,12 @@ def test_inventory_does_not_repeat_global_discovery_per_item(
     real_discover = inventory_module.discover_scan_review_items
     calls = 0
 
-    def counted(*args, **kwargs):
+    def counted(*args: Any, **kwargs: Any) -> QuillanReviewDiscovery:
         nonlocal calls
         calls += 1
         return real_discover(*args, **kwargs)
 
-    def unexpected(*_args, **_kwargs):
+    def unexpected(*_args: Any, **_kwargs: Any) -> NoReturn:
         pytest.fail("Inventory repeated public action preflight discovery")
 
     monkeypatch.setattr(inventory_module, "discover_scan_review_items", counted)
@@ -59,7 +62,7 @@ def test_source_proof_shared_within_call_but_not_public_preflight(
         hashes += 1
         return real_hash(path)
 
-    def counted_pages(*args, **kwargs):
+    def counted_pages(*args: Any, **kwargs: Any) -> int:
         nonlocal counts
         counts += 1
         return real_count(*args, **kwargs)
@@ -87,7 +90,7 @@ def test_source_change_before_inventory_return_blocks_ready_state(
     )
     original = inventory_module._read_evidence_state
 
-    def changed(*args, **kwargs):
+    def changed(*args: Any, **kwargs: Any) -> tuple[HistoricalEvidenceState, str | None]:
         state = original(*args, **kwargs)
         retained.retained_source_path.write_bytes(b"changed source")
         return state
