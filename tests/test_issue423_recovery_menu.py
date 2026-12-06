@@ -9,7 +9,7 @@ import pytest
 
 import quillan.scan_recovery_menu as menu
 from quillan.scan_recovery_completion import recover_scan_review_page
-from quillan.scan_recovery_inventory import RecoveryInventory
+from quillan.scan_recovery_inventory import RecoveryInventory, discover_scan_recovery_inventory
 from tests.test_scan_recovery_assembly_issue419 import _prior_selected, _setup
 from tests.test_scan_recovery_dispatch_issue419 import _registry
 from tests.test_scan_recovery_menu_issue419 import _inputs, _ready
@@ -78,7 +78,7 @@ def test_navigation_only_reuses_inventory_until_explicit_refresh(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     root, _, _, _ = _ready(tmp_path)
-    real = menu.discover_scan_recovery_inventory
+    real = discover_scan_recovery_inventory
     calls = 0
 
     def counted(workspace_root: Path) -> RecoveryInventory:
