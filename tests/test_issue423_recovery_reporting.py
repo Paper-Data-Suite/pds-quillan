@@ -100,7 +100,11 @@ def test_reporting_surfaces_share_recovery_state(
             entry for entry in result.summaries if entry.code == "quillan_scan_review"
         ]
         expected = expected_attention if scope != "other_class" else 0
-        assert sum(entry.count for entry in summaries) == expected
+        counts_by_scope: list[int] = []
+        for entry in summaries:
+            assert entry.count is not None, "Scan attention must have an exact count."
+            counts_by_scope.append(entry.count)
+        assert sum(counts_by_scope) == expected
         if expected:
             assert summaries[0].class_id == locator.class_id
             assert summaries[0].work_ref == locator.work
