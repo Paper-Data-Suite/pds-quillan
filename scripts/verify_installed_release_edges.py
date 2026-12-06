@@ -423,7 +423,7 @@ def main() -> int:
     parser.add_argument("--repository", type=Path, required=True)
     parser.add_argument(
         "--expected-core-version",
-        choices=("0.6.2", "0.6.3", "0.6.4", "0.6.5"),
+        choices=("0.6.2", "0.6.3", "0.6.4", "0.6.5", "0.6.7"),
         required=True,
     )
     args = parser.parse_args()

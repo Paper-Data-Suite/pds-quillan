@@ -5,9 +5,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_candidate_validator_builds_once_and_qualifies_core_065() -> None:
+def test_candidate_validator_builds_once_and_qualifies_core_067() -> None:
     source = (ROOT / "scripts/validate_release_candidate.ps1").read_text(encoding="utf-8")
-    assert "$PdsCore065Wheel" in source
+    assert "$PdsCore067Wheel" in source
     assert "$PdsCore062Wheel" not in source
     assert "$PdsCore063Wheel" not in source
     assert "$PdsCore064Wheel" not in source
@@ -55,4 +55,4 @@ def test_candidate_validator_reuses_full_ci_gate() -> None:
 def test_candidate_has_one_source_isolated_venv() -> None:
     source = (ROOT / "scripts/validate_release_candidate.ps1").read_text(encoding="utf-8")
     assert "New-Item -ItemType Directory -Path $Artifacts, $Outside" in source
-    assert "'--core-version', '0.6.5'" in source
+    assert "'--core-version', '0.6.7'" in source

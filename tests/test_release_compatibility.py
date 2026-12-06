@@ -66,7 +66,9 @@ def test_historical_release_files_remain_identified() -> None:
 
 def test_core_floor_and_upper_bound_are_exact() -> None:
     specifier = compatibility.EXPECTED_CORE_SPECIFIER
-    assert "0.6.5" in specifier
+    assert "0.6.7" in specifier
+    assert "0.6.6" not in specifier
+    assert "0.6.5" not in specifier
     assert "0.6.4" not in specifier
     assert "0.6.2" not in specifier
     assert "0.7.0" not in specifier

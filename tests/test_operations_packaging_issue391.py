@@ -28,9 +28,11 @@ def test_current_quillan_requires_reader_metadata_core_release() -> None:
     deps = project["dependencies"]
     assert isinstance(deps, list)
     values = [str(item) for item in deps if str(item).startswith("pds-core")]
-    assert values == ["pds-core>=0.6.5,<0.7"]
+    assert values == ["pds-core>=0.6.7,<0.7"]
     requirement = Requirement(values[0])
-    assert Version("0.6.5") in requirement.specifier
+    assert Version("0.6.7") in requirement.specifier
+    assert Version("0.6.6") not in requirement.specifier
+    assert Version("0.6.5") not in requirement.specifier
     assert Version("0.6.4") not in requirement.specifier
     assert Version("0.7.0") not in requirement.specifier
 
@@ -73,20 +75,24 @@ def test_core_wheel_verifier_keeps_historical_and_current_contracts() -> None:
     from scripts.verify_core_wheel import CORE_WHEEL_CONTRACTS
 
     assert tuple(sorted(CORE_WHEEL_CONTRACTS)) == (
-        "0.6.0", "0.6.2", "0.6.3", "0.6.4", "0.6.5"
+        "0.6.0", "0.6.2", "0.6.3", "0.6.4", "0.6.5", "0.6.7"
     )
     assert CORE_WHEEL_CONTRACTS["0.6.4"].version == "0.6.4"
     assert CORE_WHEEL_CONTRACTS["0.6.5"].sha256 == "9ace75f17b23b7f0ed6a709d531af5120db43d0325b4148d26f2d6ba1d4b3c18"
 
-def test_ci_uses_exact_core_065_and_no_historical_matrix() -> None:
+    assert CORE_WHEEL_CONTRACTS["0.6.7"].sha256 == (
+        "f2e6cc3ce38683a9eb574782a6f61369be0f237ed4d19dd3e6a3fd55596dd0dd"
+    )
+
+def test_ci_uses_exact_core_067_and_no_historical_matrix() -> None:
     source = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-    assert "Download released Core 0.6.5" in source
-    assert "--core-version 0.6.5" in source
+    assert "Download released Core 0.6.7" in source
+    assert "--core-version 0.6.7" in source
     assert "core-063-qualification:" not in source
     assert "operations-wheel-qualification:" not in source
     assert "installed-wheel:" in source
 
-def test_active_release_candidate_uses_core_065() -> None:
+def test_active_release_candidate_uses_core_067() -> None:
     source = (ROOT / "scripts/validate_release_candidate.ps1").read_text(encoding="utf-8")
-    assert "'--core-version', '0.6.5'" in source
+    assert "'--core-version', '0.6.7'" in source
     assert "$PdsCore064Wheel" not in source

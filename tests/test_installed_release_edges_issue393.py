@@ -82,7 +82,7 @@ def test_current_release_gate_keeps_publication_qualification_without_legacy_mat
     assert "verify_installed_issue421_reader_contract.py" in text
     assert "Installed publication producer acceptance" in text
     assert "Installed reader declaration" in text
-    assert "'--expected-core-version', '0.6.5'" in text
+    assert "'--expected-core-version', '0.6.7'" in text
     assert "verify_installed_release_edges.py" not in text
 
 

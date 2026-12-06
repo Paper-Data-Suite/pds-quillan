@@ -97,3 +97,24 @@ probes the installed release's version, import locations, Notes capabilities,
 exact parser boundaries and noninteractive refusal. B2 will change the
 dependency floor, active verification gates and consumer adapter together.
 The B1 probe does not run an interactive menu or touch any workspace.
+
+
+## B2 development compatibility and adapter boundary
+
+Raise the active development floor to `>=0.6.7,<0.7`. Historical pins and
+published v0.10.6 bytes remain unchanged. The current CI and installed
+compatibility gate authenticate 0.6.7; no version bump or release is allowed
+until #426. Use the same released wheel in a disposable development
+environment for the rest of #424, rather than changing the production install.
+
+`quillan.notes_handoff.visit_notes` is the single explicit integration
+boundary. Only opted-in interactive choice sites may call it. It returns
+None for local choices and disabled prompts, otherwise an outcome with
+navigation separate from Core's durable receipt. It never resolves a
+default workspace or supplies student metadata. Broken imports, missing
+capabilities, unexpected errors and token/scope mismatches are distinct
+failures; uncertain outcomes direct the teacher to inspect Core Notes.
+All handled visits require caller refresh or reselection; the adapter does
+not validate the caller's academic context. C–E will wire and qualify
+individual loops, including display of result messages before redraw.
+No menu has been enabled in B2.

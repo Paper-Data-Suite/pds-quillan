@@ -61,7 +61,7 @@ def test_historical_class_set_is_not_repeated_at_release() -> None:
 def test_class_set_acceptance_is_source_isolated_and_version_exact() -> None:
     text = _script()
     assert 'EXPECTED_QUILLAN_VERSION = "0.10.6"' in text
-    assert 'choices=("0.6.2", "0.6.3", "0.6.4", "0.6.5")' in text
+    assert 'choices=("0.6.2", "0.6.3", "0.6.4", "0.6.5", "0.6.7")' in text
     assert "quillan_source_isolated" in text
     assert "core_source_isolated" in text
     assert "is_relative_to(repository)" in text
