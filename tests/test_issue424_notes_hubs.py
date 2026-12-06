@@ -5,6 +5,7 @@ from __future__ import annotations
 from io import StringIO
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 
 import pytest
 from pds_core.notes_storage import list_notes
@@ -158,19 +159,23 @@ def test_hub_revalidates_after_core_return(
     choices = iter((":notes", "b"))
     monkeypatch.setattr("builtins.input", lambda prompt="": next(choices))
 
-    class ChangedInput(StringIO):
-        def readline(self, size: int = -1) -> str:
-            if change == "workspace":
-                monkeypatch.setenv("PDS_WORKSPACE_ROOT", str(alternate))
-            elif change == "class":
-                roster.unlink()
-            elif change == "invalid_roster":
-                roster.write_text("not a roster", encoding="utf-8")
-            else:
-                assignment.unlink()
-            return super().readline(size)
+    stream = StringIO("b\n")
 
-    monkeypatch.setattr(sys, "stdin", ChangedInput("b\n"))
+    def changed_readline() -> str:
+        if change == "workspace":
+            monkeypatch.setenv("PDS_WORKSPACE_ROOT", str(alternate))
+        elif change == "class":
+            roster.unlink()
+        elif change == "invalid_roster":
+            roster.write_text("not a roster", encoding="utf-8")
+        else:
+            assignment.unlink()
+        return stream.readline()
+
+    # The production boundary consumes only stdin.readline. Composition
+    # preserves its newline/EOF semantics without inheriting _IOBase's
+    # conflicting text/binary stub signatures.
+    monkeypatch.setattr(sys, "stdin", SimpleNamespace(readline=changed_readline))
     assert review_menu.launch_review_student_work_menu(context) == 0
     assert context.assignment_id is None
     if change == "assignment":
