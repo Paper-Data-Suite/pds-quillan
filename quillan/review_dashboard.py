@@ -35,10 +35,7 @@ from quillan.record_context import (
     mutable_json_copy,
     student_record_paths,
 )
-from quillan.scan_review_resolution import (
-    ScanReviewResolutionError,
-    discover_scan_review_items,
-)
+from quillan.scan_recovery_inventory import discover_scan_recovery_inventory
 from quillan.submission_evidence_validation import selected_evidence_fingerprint
 from quillan.work_paths import _is_link_like
 
@@ -113,6 +110,8 @@ class DashboardScanReviewItem:
     failure_metadata_path: str
     retained_source_path: str | None
     created_at: str
+    recovery_state: str
+    recovery_required: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -418,12 +417,8 @@ def build_assignment_review_dashboard_from_read_context(
     if include_scan_review:
         scan_available = True
         try:
-            scan_discovery = discover_scan_review_items(
-                root,
-                class_id=class_id,
-                assignment_id=assignment_id,
-                include_resolved=False,
-            )
+            scan_discovery = discover_scan_recovery_inventory(root)
+            scan_available = scan_discovery.complete
             scan_warning_count = len(scan_discovery.warnings)
             for message in scan_discovery.warnings:
                 warnings.append(
@@ -431,20 +426,24 @@ def build_assignment_review_dashboard_from_read_context(
                 )
             scan_items = tuple(
                 DashboardScanReviewItem(
-                    failure_id=item.failure_id,
-                    status=item.display_status,
-                    failure_category=item.failure_category,
-                    failure_message=item.failure_message,
-                    source_filename=item.source_filename,
-                    source_page_number=item.source_page_number,
-                    student_id=item.student_id,
-                    failure_metadata_path=item.failure_metadata_relative_path,
-                    retained_source_path=item.retained_source_path,
-                    created_at=item.created_at,
+                    failure_id=item.failure.failure_id,
+                    status=item.failure.display_status,
+                    failure_category=item.failure.failure_category,
+                    failure_message=item.failure.failure_message,
+                    source_filename=item.failure.source_filename,
+                    source_page_number=item.failure.source_page_number,
+                    student_id=item.student_id or item.failure.student_id,
+                    failure_metadata_path=item.failure.failure_metadata_relative_path,
+                    retained_source_path=item.failure.retained_source_path,
+                    created_at=item.failure.created_at,
+                    recovery_state=item.state,
+                    recovery_required=item.recovery_required,
                 )
                 for item in scan_discovery.items
+                if item.actionable and (item.class_id, item.assignment_id)
+                == (class_id, assignment_id)
             )
-        except (OSError, ScanReviewResolutionError, ValueError) as error:
+        except (OSError, RuntimeError, ValueError) as error:
             scan_available = False
             warnings.append(DashboardWarning("scan_review_unavailable", str(error)))
 
@@ -596,6 +595,8 @@ def _dashboard(**values: Any) -> AssignmentReviewDashboard:
             ("unresolved", scan_statuses["unresolved"]),
             ("deferred", scan_statuses["deferred"]),
             ("metadata_warning_count", values["scan_warning_count"]),
+            ("recovery_required", sum(item.recovery_required for item in scan_items)),
+            ("other_attention", sum(not item.recovery_required for item in scan_items)),
         ),
         scan_review_categories=tuple(sorted(categories.items())),
         unassembled_routed_files=values["unassembled"],
@@ -737,8 +738,10 @@ def format_assignment_review_dashboard(
             "Scan review:",
             f"- Available: {'yes' if dashboard.scan_review_available else 'no'}",
             f"- Attention items: {scan['attention_items']}",
-            f"- Unresolved: {scan['unresolved']}",
-            f"- Deferred: {scan['deferred']}",
+            f"- Recovery required: {scan['recovery_required']}",
+            f"- Other outstanding attention: {scan['other_attention']}",
+            f"- Core status unresolved (among attention items): {scan['unresolved']}",
+            f"- Core status deferred (among attention items): {scan['deferred']}",
             f"- Metadata warnings: {scan['metadata_warning_count']}",
         ]
     )
@@ -762,7 +765,8 @@ def format_assignment_review_dashboard(
             lines.append(f"- {student.display_name}: {', '.join(student.warnings)}")
         for item in dashboard.scan_review_items:
             lines.append(
-                f"- Scan {item.failure_id}: {item.status}; {item.failure_category}; {item.failure_message}"
+                f"- Scan {item.failure_id}: {item.recovery_state}; "
+                f"Core status {item.status}; {item.failure_category}; {item.failure_message}"
             )
         for warning in dashboard.warnings:
             if warning.student_id is None:
@@ -919,6 +923,8 @@ def _scan_item_to_dict(item: DashboardScanReviewItem) -> dict[str, object]:
     return {
         "failure_id": item.failure_id,
         "status": item.status,
+        "recovery_state": item.recovery_state,
+        "recovery_required": item.recovery_required,
         "failure_category": item.failure_category,
         "failure_message": item.failure_message,
         "source_filename": item.source_filename,

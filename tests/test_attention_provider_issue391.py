@@ -185,15 +185,17 @@ def test_provider_aggregates_existing_quillan_projections_without_student_rows(
     monkeypatch.setattr(attention, "_assignment_entries", lambda root, class_id: (entry,))
     monkeypatch.setattr(
         attention,
-        "discover_scan_review_items",
+        "discover_scan_recovery_inventory",
         lambda *args, **kwargs: SimpleNamespace(
             items=(
                 SimpleNamespace(
+                    actionable=True,
                     class_id="class_a",
                     assignment_id="assignment_a",
                 ),
             ),
             warnings=(),
+            complete=True,
         ),
     )
     monkeypatch.setattr(
@@ -274,8 +276,8 @@ def test_routine_share_attention_requires_completed_review(
     monkeypatch.setattr(attention, "_assignment_entries", lambda root, class_id: (entry,))
     monkeypatch.setattr(
         attention,
-        "discover_scan_review_items",
-        lambda *args, **kwargs: SimpleNamespace(items=(), warnings=()),
+        "discover_scan_recovery_inventory",
+        lambda *args, **kwargs: SimpleNamespace(items=(), warnings=(), complete=True),
     )
     monkeypatch.setattr(
         attention,
@@ -351,8 +353,8 @@ def test_existing_publication_integrity_attention_does_not_require_review_comple
     monkeypatch.setattr(attention, "_assignment_entries", lambda root, class_id: (entry,))
     monkeypatch.setattr(
         attention,
-        "discover_scan_review_items",
-        lambda *args, **kwargs: SimpleNamespace(items=(), warnings=()),
+        "discover_scan_recovery_inventory",
+        lambda *args, **kwargs: SimpleNamespace(items=(), warnings=(), complete=True),
     )
     monkeypatch.setattr(
         attention,
@@ -396,15 +398,17 @@ def test_class_filter_is_preserved_in_every_shared_summary(
     )
     monkeypatch.setattr(
         attention,
-        "discover_scan_review_items",
+        "discover_scan_recovery_inventory",
         lambda *args, **kwargs: SimpleNamespace(
             items=(
                 SimpleNamespace(
+                    actionable=True,
                     class_id="class_a",
                     assignment_id="assignment_a",
                 ),
             ),
             warnings=(),
+            complete=True,
         ),
     )
     monkeypatch.setattr(
@@ -457,8 +461,8 @@ def test_partial_global_evaluation_is_not_silently_empty(
     monkeypatch.setattr(attention, "_assignment_entries", assignment_entries)
     monkeypatch.setattr(
         attention,
-        "discover_scan_review_items",
-        lambda *args, **kwargs: SimpleNamespace(items=(), warnings=()),
+        "discover_scan_recovery_inventory",
+        lambda *args, **kwargs: SimpleNamespace(items=(), warnings=(), complete=True),
     )
 
     report = attention.evaluate_quillan_attention(
@@ -484,8 +488,8 @@ def test_unsafe_requested_class_scope_is_unavailable(
     )
     monkeypatch.setattr(
         attention,
-        "discover_scan_review_items",
-        lambda *args, **kwargs: SimpleNamespace(items=(), warnings=()),
+        "discover_scan_recovery_inventory",
+        lambda *args, **kwargs: SimpleNamespace(items=(), warnings=(), complete=True),
     )
 
     result = invoke_module_attention(
@@ -521,10 +525,11 @@ def test_shared_report_contains_no_student_or_private_payload_fields(
     monkeypatch.setattr(attention, "_assignment_entries", lambda root, class_id: (entry,))
     monkeypatch.setattr(
         attention,
-        "discover_scan_review_items",
+        "discover_scan_recovery_inventory",
         lambda *args, **kwargs: SimpleNamespace(
             items=(
                 SimpleNamespace(
+                    actionable=True,
                     class_id="class_a",
                     assignment_id="assignment_a",
                     student_id="STUDENT-SENTINEL",
@@ -533,6 +538,7 @@ def test_shared_report_contains_no_student_or_private_payload_fields(
                 ),
             ),
             warnings=(),
+            complete=True,
         ),
     )
     monkeypatch.setattr(

@@ -110,7 +110,93 @@ def prepare_scan_review_recovery(
         raise ScanRecoveryPreflightError(
             "No unique valid Quillan scan-review failure has the requested ID."
         )
-    item = matches[0]
+    return _prepare_discovered_scan_recovery(
+        root,
+        matches[0],
+        route_locator=route_locator,
+        target=target,
+        use_recorded_route=use_recorded_route,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class _RetainedSourceProof:
+    retained: RetainedSourceScan
+    signature: tuple[int, int, int, int, int]
+    page_count: int
+
+
+def _source_signature(path: Path) -> tuple[int, int, int, int, int]:
+    info = path.stat()
+    return (
+        info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+    )
+
+
+class _InventorySourceChecks:
+    """Ephemeral retained-source checks for one read-only inventory invocation.
+
+    Revalidate each page's provenance; share only source-wide hashing and
+    physical page count. This object never authorizes a recovery write.
+    """
+
+    def __init__(self) -> None:
+        self._proofs: dict[Path, _RetainedSourceProof] = {}
+        self.changed = False
+
+    def check(self, root: Path, retained: RetainedSourceScan) -> int:
+        path = retained.retained_source_path
+        try:
+            before = _source_signature(path)
+            previous = self._proofs.get(path)
+            if previous is not None:
+                if previous.retained != retained or previous.signature != before:
+                    self.changed = True
+                    raise ScanRecoveryPreflightError(
+                        "Retained source changed during inventory inspection."
+                    )
+                return previous.page_count
+            if _sha256_file(path) != retained.source_sha256:
+                raise ScanRecoveryPreflightError("Retained source SHA-256 does not match.")
+            count = retained_source_page_count(retained, workspace_root=root)
+            if _source_signature(path) != before:
+                self.changed = True
+                raise ScanRecoveryPreflightError(
+                    "Retained source changed during inventory inspection."
+                )
+            self._proofs[path] = _RetainedSourceProof(retained, before, count)
+            return count
+        except OSError:
+            self.changed = True
+            raise
+
+    def unchanged(self) -> bool:
+        if self.changed:
+            return False
+        for path, proof in self._proofs.items():
+            try:
+                if _source_signature(path) != proof.signature:
+                    return False
+            except OSError:
+                return False
+        return True
+
+
+def _prepare_discovered_scan_recovery(
+    root: Path,
+    item: QuillanReviewItem,
+    *,
+    route_locator: RouteLocator | None = None,
+    target: ModuleRecordRef | None = None,
+    use_recorded_route: bool = False,
+    source_checks: _InventorySourceChecks | None = None,
+) -> PreparedScanRecovery:
+    """Validate one already-discovered item; only inventory shares read checks.
+
+    Public preflight always performs fresh discovery and uncached source
+    verification. Inventory callers must check the closing discovery snapshot.
+    """
+    failure_id = item.failure_id
     if item.source_page_number is None:
         raise ScanRecoveryPreflightError(
             "The failure has no exact physical source page to recover."
@@ -175,10 +261,13 @@ def prepare_scan_review_recovery(
         validate_quillan_retained_source(
             retained, workspace_root=root, source_page_number=page_number
         )
-        actual_hash = _sha256_file(retained.retained_source_path)
-        if actual_hash != retained.source_sha256:
-            raise ScanRecoveryPreflightError("Retained source SHA-256 does not match.")
-        page_count = retained_source_page_count(retained, workspace_root=root)
+        if source_checks is None:
+            actual_hash = _sha256_file(retained.retained_source_path)
+            if actual_hash != retained.source_sha256:
+                raise ScanRecoveryPreflightError("Retained source SHA-256 does not match.")
+            page_count = retained_source_page_count(retained, workspace_root=root)
+        else:
+            page_count = source_checks.check(root, retained)
     except ScanRecoveryPreflightError:
         raise
     except (

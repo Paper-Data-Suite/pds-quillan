@@ -18,6 +18,8 @@ import io
 import json
 import os
 from pathlib import Path
+import subprocess
+import sys
 from typing import Any, cast
 
 from PIL import Image
@@ -48,6 +50,7 @@ from quillan.scan_recovery_historical import (
     discover_historical_scan_recoveries,
     replay_historical_scan_recovery,
 )
+from quillan.scan_recovery_inventory import discover_scan_recovery_inventory
 from quillan.scan_recovery_menu import launch_scan_recovery_menu
 from quillan.scan_review_resolution import resolve_scan_review_item
 from quillan.submission_manifest import load_submission_manifest
@@ -71,6 +74,7 @@ def _assert_installed(repository: Path, version: str, core_version: str) -> None
     for name in (
         "quillan", "quillan.scan_recovery_completion",
         "quillan.scan_recovery_historical", "quillan.scan_recovery_menu",
+        "quillan.scan_recovery_inventory",
         "quillan.cli_app.handlers.scan_recovery", "pds_core",
     ):
         module = importlib.import_module(name)
@@ -229,6 +233,27 @@ def _menu(root: Path, responses: list[str]) -> str:
     return output.getvalue()
 
 
+def _fresh_inventory(root: Path) -> dict[str, Any]:
+    """Run installed CLI in a new isolated interpreter, with explicit workspace."""
+    environment = os.environ.copy()
+    environment["PDS_WORKSPACE_ROOT"] = str(root)
+    environment.pop("PYTHONPATH", None)
+    completed = subprocess.run(
+        [
+            sys.executable, "-I", "-c",
+            "from quillan.cli import main; "
+            "raise SystemExit(main(['list-scan-recoveries', '--format', 'json']))",
+        ],
+        cwd=root.parent,
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert not completed.stderr
+    return cast(dict[str, Any], json.loads(completed.stdout))
+
+
 def _explicit_case(root: Path) -> dict[str, object]:
     locator, target, retained_path = _fixture(root)
     before = _files(root)
@@ -276,12 +301,28 @@ def _explicit_case(root: Path) -> dict[str, object]:
     finally:
         setattr(submission_review_opening, "open_workspace_evidence", original)
     assert seen.evidence_id == first["evidence_id"] and len(opened) == 1
+    recovered_snapshot = _files(root)
+    reopened = _fresh_inventory(root)
+    assert reopened["complete"] and not reopened["warnings"]
+    assert reopened["counts"] == {
+        "recovery_required": 0, "other_attention": 0, "completed_or_closed": 1
+    }
+    row = reopened["items"][0]
+    assert row["routing_status"] == "unresolved"
+    assert row["recovery_state"] == "ready_for_review"
+    assert row["evidence_id"] == first["evidence_id"]
+    assert not row["actionable"] and not row["recovery_required"]
+    assert "Pages needing recovery: 0" in _menu(root, ["b"])
+    assert "Recovered; ready for review" in _menu(root, ["v", "", "b"])
+    assert _files(root) == recovered_snapshot
     mark_submission_page_needs_rescan(root, CLASS_ID, ASSIGNMENT_ID, STUDENT_ID, 1)
     pending = _files(root)
     state = _json_outcome(root, args)
     assert state["completion_state"] == "teacher_action_needed"
+    assert _fresh_inventory(root)["items"][0]["recovery_state"] == "teacher_action_needed"
     assert _files(root) == pending
     return {"cli_preflight_read_only": True, "explicit_completion": True,
+            "reconciled_after_fresh_process": True, "read_only_history": True,
             "exact_retry_byte_preserving": True, "open_evidence": True,
             "teacher_state_preserved": True}
 
@@ -302,6 +343,9 @@ def _historical_case(root: Path) -> dict[str, object]:
                               "--expected-resolution-id", "res_stale", "--yes"],
                          status=1)["status"] == "error"
     assert _files(root) == before
+    # Cancel an actual pending recovery before its evidence is materialized.
+    assert "Confirm Retained Scan Recovery" in _menu(root, ["1", "n", "b"])
+    assert _files(root) == before
     args = ["replay-scan-recovery", FAILURE_ID,
             "--expected-resolution-id", decision.resolution_id, "--yes"]
     first = _json_outcome(root, args)
@@ -312,12 +356,13 @@ def _historical_case(root: Path) -> dict[str, object]:
     assert retry["submission_status"] == "unchanged" and _files(root) == after
     assert decision.resolution_metadata_path.read_bytes() == decision_bytes
     assert len(tuple(decision.resolution_metadata_path.parent.glob("*.json"))) == 1
-    # The real menu must permit safe cancellation without writing.
-    assert "Recover Retained Scan Pages" in _menu(root, ["b"])
-    assert _files(root) == after
-    assert "Confirm Retained Scan Recovery" in _menu(root, ["1", "n", "b"])
-    assert _files(root) == after
-    assert "Scan Recovery Result" in _menu(root, ["1", "y", "", "b"])
+    # Completed evidence is no longer an actionable recovery menu row.
+    completed_menu = _menu(root, ["b"])
+    assert "Recover Retained Scan Pages" in completed_menu
+    assert "Pages needing recovery: 0" in completed_menu
+    assert "Other outstanding attention: 0" in completed_menu
+    assert "View completed and closed records (1)" in completed_menu
+    assert "Recovered; ready for review" in _menu(root, ["v", "", "b"])
     assert _files(root) == after
     assert retained_path.is_file()
     resolve_scan_review_item(root, FAILURE_ID, action="deferred")
@@ -360,7 +405,16 @@ def _candidate_case(root: Path) -> dict[str, object]:
     page = load_submission_manifest(result.assembled.assembled.manifest_path)["pages"][0]
     assert page["selected_evidence_id"] == original_id
     assert len(page["evidence"]) == 2
-    return {"duplicate_preserves_selected_evidence": True}
+    before = _files(root)
+    inventory = _fresh_inventory(root)
+    assert inventory["counts"] == {
+        "recovery_required": 0, "other_attention": 1, "completed_or_closed": 0
+    }
+    assert inventory["items"][0]["recovery_state"] == "selection_needed"
+    assert "Evidence selection needed (not recovery)" in _menu(root, ["b"])
+    assert _files(root) == before
+    return {"duplicate_preserves_selected_evidence": True,
+            "candidate_not_recovery": True}
 
 
 def _interruption_and_integrity_case(root: Path) -> dict[str, object]:
@@ -382,6 +436,7 @@ def _interruption_and_integrity_case(root: Path) -> dict[str, object]:
     finally:
         setattr(completion, "assemble_persisted_scan_recovery", original)
     assert not tuple(root.rglob("submission.json"))
+    assert discover_scan_recovery_inventory(root).items[0].state == "assembly_pending"
     complete = recover_scan_review_page(
         root, FAILURE_ID, route_locator=locator, target=target,
         registry=ModuleRegistry((get_module_profile(),)),
@@ -392,6 +447,8 @@ def _interruption_and_integrity_case(root: Path) -> dict[str, object]:
     )
     complete.persisted.persisted.evidence_path.write_bytes(b"tampered")
     compromised = _files(root)
+    assert discover_scan_recovery_inventory(root).items[0].state == "blocked"
+    assert _files(root) == compromised
     try:
         recover_scan_review_page(root, FAILURE_ID, route_locator=locator,
                                  target=target, registry=ModuleRegistry((get_module_profile(),)))

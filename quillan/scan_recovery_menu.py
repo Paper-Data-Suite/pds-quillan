@@ -1,8 +1,8 @@
-"""Issue #419 Slice 7: explicit, teacher-confirmed Scan Review recovery.
+"""Teacher-confirmed recovery using the reconciled evidence inventory.
 
-The menu never mistakes a Core route-resolution decision for recovered evidence.
-It delegates all durable work to the independently validating Slice 1-6 APIs,
-and never chooses a student route or replays historical decisions automatically.
+The displayed snapshot is read-only. Before an attempted write, compare a
+fresh inventory item, then delegate to the reauthorizing recovery pipeline.
+Core routing history is never rewritten by recovery.
 """
 
 from __future__ import annotations
@@ -14,22 +14,102 @@ from quillan.scan_recovery_completion import (
     ScanRecoveryExecutionError,
     execute_prepared_scan_recovery,
 )
-from quillan.scan_recovery_historical import (
-    HistoricalScanRecoveryError,
-    HistoricalScanRecoveryItem,
-    discover_historical_scan_recoveries,
-    replay_historical_scan_recovery,
+from quillan.scan_recovery_inventory import (
+    RecoveryInventory,
+    RecoveryInventoryItem,
+    discover_scan_recovery_inventory,
 )
 from quillan.scan_recovery_preflight import (
     PreparedScanRecovery,
     ScanRecoveryPreflightError,
     prepare_scan_review_recovery,
 )
-from quillan.scan_review_resolution import (
-    QuillanReviewItem,
-    ScanReviewResolutionError,
-    discover_scan_review_items,
-)
+
+
+def _in_scope(
+    item: RecoveryInventoryItem,
+    class_id: str | None,
+    assignment_id: str | None,
+    *,
+    unscoped_only: bool,
+) -> bool:
+    if unscoped_only:
+        return item.class_id is None or item.assignment_id is None
+    if class_id is None:
+        return True
+    return (item.class_id, item.assignment_id) == (class_id, assignment_id)
+
+
+def _state_label(item: RecoveryInventoryItem) -> str:
+    labels = {
+        "route_selection_required": "Choose registered route",
+        "evidence_missing": "Recorded route; evidence missing",
+        "assembly_pending": "Evidence saved; assembly pending",
+        "selection_needed": "Evidence selection needed (not recovery)",
+        "teacher_action_needed": "Evidence-management action needed (not recovery)",
+        "ambiguous": "Conflicting associations; investigate",
+        "blocked": "Verification blocked; investigate",
+        "deferred": "Deferred Core decision",
+        "ready_for_review": "Recovered; ready for review",
+        "resolved_non_route": "Closed by Core decision",
+    }
+    return labels[item.state]
+
+
+def _describe(item: RecoveryInventoryItem) -> str:
+    failure = item.failure
+    physical = (
+        "page unknown"
+        if failure.source_page_number is None
+        else f"physical page {failure.source_page_number}"
+    )
+    return (
+        f"{failure.source_filename}; {physical}; "
+        f"{failure.failure_category}; {_state_label(item)}"
+    )
+
+
+def _show_item_details(item: RecoveryInventoryItem) -> None:
+    from quillan.menu import clear_screen, print_menu_header
+
+    clear_screen()
+    print_menu_header("Scan Recovery Details")
+    print(_describe(item))
+    print(f"Failure ID: {item.failure.failure_id}")
+    print(f"Core decision: {item.failure.display_status}")
+    if item.route_locator is not None:
+        print(f"Class: {item.route_locator.class_id}")
+        print(f"Assignment: {item.route_locator.work_id}")
+    if item.student_id is not None:
+        print(f"Student: {item.student_id}; logical page: {item.logical_page}")
+    if item.observation_id is not None:
+        print(f"Evidence ID: {item.observation_id}")
+    if item.reason is not None:
+        print(item.reason)
+    if item.state in {"selection_needed", "teacher_action_needed"}:
+        print("Return to assignment review and Open Evidence for this student/page.")
+        print("Use evidence management to inspect or select the existing evidence.")
+    elif item.recovery_required:
+        print("Use Recover Retained Scan Pages to complete this recovery.")
+    elif item.state == "deferred":
+        print("Review the deferred decision in Core routing review before proceeding.")
+    elif item.state in {"blocked", "ambiguous"}:
+        print("Inspect the original failure and evidence; do not repeat recovery blindly.")
+    print("No recovery has been attempted.")
+    input("Press Enter to return...")
+
+
+def _show_history(items: tuple[RecoveryInventoryItem, ...]) -> None:
+    from quillan.menu import clear_screen, print_menu_header
+
+    clear_screen()
+    print_menu_header("Completed and Closed Scan Records")
+    print("Read-only history; no recovery actions are offered here.")
+    for item in items:
+        print(_describe(item))
+    if not items:
+        print("No verified completed or closed records in this scope.")
+    input("Press Enter to return...")
 
 
 def launch_scan_recovery_menu(
@@ -39,12 +119,7 @@ def launch_scan_recovery_menu(
     *,
     unscoped_only: bool = False,
 ) -> int:
-    """List failed physical pages and explicitly recover one chosen occurrence.
-
-    Resolved non-route decisions are excluded. Historical recorded routes are
-    checked against their latest exact resolution ID on execution, so a newly
-    superseded decision cannot be replayed from an old menu screen.
-    """
+    """List outstanding recovery work separately from completed history."""
     from quillan.menu import clear_screen, print_menu_header
     from quillan.menu_navigation import NavigationChoice, parse_navigation_choice
 
@@ -52,157 +127,138 @@ def launch_scan_recovery_menu(
         raise ValueError("Class and assignment must be supplied together.")
     if unscoped_only and class_id is not None:
         raise ValueError("Unscoped selection cannot specify a class or assignment.")
+    inventory: RecoveryInventory | None = None
     while True:
         clear_screen()
         print_menu_header("Recover Retained Scan Pages")
         if class_id is not None:
             print(f"Class: {class_id}; Assignment: {assignment_id}")
         print("Core 'resolved' means a routing decision, not recovered evidence.")
+        if inventory is None:
+            print("Checking retained pages and current evidence...", flush=True)
+            try:
+                inventory = discover_scan_recovery_inventory(workspace_root)
+            except (OSError, TypeError, ValueError, RuntimeError) as error:
+                print(f"Could not load recoverable scan records: {error}")
+                input("Press Enter to return...")
+                return 1
+        scoped = tuple(
+            item for item in inventory.items
+            if _in_scope(item, class_id, assignment_id, unscoped_only=unscoped_only)
+        )
+        recovery = tuple(item for item in scoped if item.recovery_required)
+        attention = tuple(
+            item for item in scoped if item.actionable and not item.recovery_required
+        )
+        history = tuple(item for item in scoped if not item.actionable)
+        choices = recovery + attention
         print()
-        try:
-            active = discover_scan_review_items(
-                workspace_root,
-                include_resolved=True,
-                class_id=class_id,
-                assignment_id=assignment_id,
-            )
-            history = discover_historical_scan_recoveries(workspace_root)
-        except (ScanReviewResolutionError, HistoricalScanRecoveryError) as error:
-            print(f"Could not load recoverable scan records: {error}")
-            input("Press Enter to return...")
-            return 1
-
-        historical = {item.failure_id: item for item in history.items}
-        choices: list[tuple[QuillanReviewItem, HistoricalScanRecoveryItem | None]] = []
-        for item in active.items:
-            if unscoped_only and item.class_id is not None:
-                continue
-            if item.latest_resolution_status == "resolved":
-                old = historical.get(item.failure_id)
-                if old is None:
-                    continue
-                choices.append((item, old))
-            else:
-                choices.append((item, None))
-
-        for index, (item, old) in enumerate(choices, start=1):
-            physical = (
-                "page unknown"
-                if item.source_page_number is None
-                else f"physical page {item.source_page_number}"
-            )
-            state = (
-                f"recorded route: {old.state}"
-                if old is not None
-                else f"route selection required ({item.display_status})"
-            )
-            print(
-                f"{index}. {item.source_filename}; {physical}; "
-                f"{item.failure_category}; {state}"
-            )
-        if not choices:
-            print("No eligible retained Core scan-review pages were found.")
-        warning_count = len(active.warnings) + len(history.warnings)
-        if warning_count:
-            print(f"Review discovery reported {warning_count} warning(s).")
+        print(f"Pages needing recovery: {len(recovery)}")
+        for index, item in enumerate(recovery, start=1):
+            print(f"{index}. {_describe(item)}")
+        print()
+        print(f"Other outstanding attention: {len(attention)}")
+        for index, item in enumerate(attention, start=len(recovery) + 1):
+            print(f"{index}. {_describe(item)}")
+        if not choices and inventory.complete:
+            print("No eligible retained Core scan-review pages need attention.")
+        if not inventory.complete:
+            print("Discovery incomplete; absence of an item is not an all-clear.")
+        if inventory.warnings:
+            print(f"Review discovery reported {len(inventory.warnings)} warning(s).")
+        print()
+        print(f"V. View completed and closed records ({len(history)})")
+        print("R. Refresh recovery inventory")
         print("B. Back")
         print()
-        choice = input("Select a page to recover: ").strip()
+        choice = input("Select a recovery or attention item: ").strip()
         if not choice or parse_navigation_choice(choice) is NavigationChoice.BACK:
             return 0
+        if choice.casefold() == "v":
+            _show_history(history)
+            continue
+        if choice.casefold() == "r":
+            inventory = None
+            continue
         if not choice.isdecimal() or not 1 <= int(choice) <= len(choices):
             print("Invalid selection.")
             input("Press Enter to continue...")
             continue
-        item, old = choices[int(choice) - 1]
-        if old is None:
-            _recover_new_route(workspace_root, item)
-        else:
-            _recover_recorded_route(workspace_root, item, old)
+        selected = choices[int(choice) - 1]
+        if not selected.recovery_required:
+            _show_item_details(selected)
+            continue
+        if _attempt_recovery(workspace_root, selected):
+            # Even a failed attempt may have persisted an observation.
+            inventory = None
 
 
-def _recover_new_route(workspace_root: Path, item: QuillanReviewItem) -> None:
-    """Use the existing registered-route picker, followed by exact preflight."""
+def _attempt_recovery(workspace_root: Path, item: RecoveryInventoryItem) -> bool:
+    """Return whether the displayed inventory must be refreshed."""
     from quillan.menu import clear_screen, print_menu_header
     from quillan.scan_review_menu import _prompt_route_option
 
-    route = _prompt_route_option(workspace_root, item)
-    if route is None:
-        return
+    if not item.recovery_required:
+        return False
+    recorded = item.association == "recorded_route"
+    locator, target = item.route_locator, item.target
+    if item.state == "route_selection_required":
+        route = _prompt_route_option(workspace_root, item.failure)
+        if route is None:
+            return False
+        locator, target = route.locator, route.target
     try:
-        prepared = prepare_scan_review_recovery(
-            workspace_root,
-            item.failure_id,
-            route_locator=route.locator,
-            target=route.target,
-        )
+        if recorded:
+            prepared = prepare_scan_review_recovery(
+                workspace_root, item.failure.failure_id, use_recorded_route=True
+            )
+            if prepared.historical_resolution_id != item.resolution_id:
+                raise ScanRecoveryPreflightError("The recorded route decision changed.")
+        else:
+            if locator is None or target is None:
+                raise ScanRecoveryPreflightError("No verified exact route is available.")
+            prepared = prepare_scan_review_recovery(
+                workspace_root, item.failure.failure_id,
+                route_locator=locator, target=target,
+            )
     except ScanRecoveryPreflightError as error:
         clear_screen()
         print_menu_header("Scan Recovery Preflight Failed")
         print(f"No evidence was recovered: {error}")
         input("Press Enter to return...")
-        return
-    if not _confirm_recovery(prepared):
-        return
+        return True
+    if not _confirm_recovery(
+        prepared, recorded_state=item.state if item.association != "none" else None
+    ):
+        return False
+
+    # A cached menu row is not permission to write. Reconcile again after
+    # confirmation, including newly observed competing routes/evidence.
+    print("Rechecking current recovery state...", flush=True)
+    try:
+        current = discover_scan_recovery_inventory(workspace_root)
+        matches = tuple(
+            candidate for candidate in current.items
+            if candidate.failure.failure_id == item.failure.failure_id
+        )
+        if not current.complete or matches != (item,):
+            raise ScanRecoveryPreflightError(
+                "Recovery state changed or is incomplete. Refresh and inspect the page."
+            )
+    except (OSError, TypeError, ValueError, RuntimeError) as error:
+        clear_screen()
+        print_menu_header("Scan Recovery Changed")
+        print(str(error))
+        print("No recovery has been attempted.")
+        input("Press Enter to return...")
+        return True
     try:
         result = execute_prepared_scan_recovery(workspace_root, prepared)
     except ScanRecoveryExecutionError as error:
         _show_execution_failure(error)
-        return
+        return True
     _show_completion(result)
-
-
-def _recover_recorded_route(
-    workspace_root: Path,
-    item: QuillanReviewItem,
-    historical: HistoricalScanRecoveryItem,
-) -> None:
-    """Replay only an exact, latest verified teacher route-resolution decision."""
-    from quillan.menu import clear_screen, print_menu_header
-
-    if historical.state == "blocked":
-        clear_screen()
-        print_menu_header("Historical Scan Recovery Blocked")
-        print(f"Failure ID: {item.failure_id}")
-        print(historical.reason or "Current recovery authority cannot be verified.")
-        print("No recovery has been attempted.")
-        input("Press Enter to return...")
-        return
-    try:
-        prepared = prepare_scan_review_recovery(
-            workspace_root, item.failure_id, use_recorded_route=True
-        )
-    except ScanRecoveryPreflightError as error:
-        clear_screen()
-        print_menu_header("Historical Scan Recovery Preflight Failed")
-        print(f"No evidence was recovered: {error}")
-        input("Press Enter to return...")
-        return
-    if prepared.historical_resolution_id != historical.resolution_id:
-        clear_screen()
-        print_menu_header("Historical Scan Recovery Changed")
-        print("The latest route decision changed. Return and refresh the list.")
-        input("Press Enter to return...")
-        return
-    if not _confirm_recovery(prepared, recorded_state=historical.state):
-        return
-    try:
-        result = replay_historical_scan_recovery(
-            workspace_root,
-            item.failure_id,
-            expected_resolution_id=historical.resolution_id,
-        )
-    except HistoricalScanRecoveryError as error:
-        clear_screen()
-        print_menu_header("Historical Scan Recovery Rejected")
-        print(str(error))
-        print("No successful recovery was reported.")
-        input("Press Enter to return...")
-        return
-    except ScanRecoveryExecutionError as error:
-        _show_execution_failure(error)
-        return
-    _show_completion(result)
+    return True
 
 
 def _confirm_recovery(

@@ -276,7 +276,8 @@ Count meaning is stable per code:
 
 ```text
 quillan_scan_review
-  unresolved/deferred scan-routing review items
+  actionable retained-scan recovery inventory items (including verified
+  evidence-selection and blocked states; completed/closed records excluded)
 
 quillan_post_dispatch_review
   unresolved post-dispatch review occurrences

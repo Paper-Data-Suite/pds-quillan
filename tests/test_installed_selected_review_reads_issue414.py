@@ -22,7 +22,7 @@ def test_installed_selected_review_acceptance_is_source_isolated_and_bounded() -
         "list_assignment_submission_status = forbidden_legacy",
         "build_student_review_status = forbidden_legacy",
         "build_review_student_navigation = forbidden_legacy",
-        "discover_scan_review_items = forbidden_scan",
+        "discover_scan_recovery_inventory = forbidden_scan",
         "_snapshot(workspace) != before",
     ):
         assert required in text

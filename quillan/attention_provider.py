@@ -35,10 +35,9 @@ from quillan.record_context import (
     QuillanRecordContextError,
     canonical_workspace_root,
 )
-from quillan.scan_review_resolution import (
-    QuillanReviewItem,
-    ScanReviewResolutionError,
-    discover_scan_review_items,
+from quillan.scan_recovery_inventory import (
+    RecoveryInventoryItem,
+    discover_scan_recovery_inventory,
 )
 from quillan.share_results import (
     ShareResultsError,
@@ -291,16 +290,21 @@ def evaluate_quillan_attention(
     partial = False
 
     try:
-        scan_discovery = discover_scan_review_items(
-            root,
-            class_id=request.class_id,
-        )
-    except (OSError, ScanReviewResolutionError, ValueError):
+        scan_discovery = discover_scan_recovery_inventory(root)
+    except (OSError, RuntimeError, ValueError):
         partial = True
     else:
-        if scan_discovery.warnings:
+        if not scan_discovery.complete:
             partial = True
-        _add_scan_review_attention(accumulator, scan_discovery.items)
+        _add_scan_review_attention(
+            accumulator,
+            tuple(
+                item for item in scan_discovery.items
+                if item.actionable and (
+                    request.class_id is None or item.class_id == request.class_id
+                )
+            ),
+        )
 
     for class_id in class_ids:
         try:
@@ -399,7 +403,7 @@ def _assignment_entries(
 
 def _add_scan_review_attention(
     accumulator: _AttentionAccumulator,
-    items: tuple[QuillanReviewItem, ...],
+    items: tuple[RecoveryInventoryItem, ...],
 ) -> None:
     for item in items:
         work_ref: ModuleWorkRef | None = None
