@@ -176,8 +176,19 @@ The top-level menu is:
 3. Roster Management
 4. Workspace Settings
 5. Help
+6. Notes & Tasks (:notes) — interactive only
 Q. Quit
 ```
+
+### Notes & Tasks (current development, Issue #424)
+
+Core 0.6.7 provides workspace-wide Notes & Tasks. Open Home option 6 or enter
+`:notes` at an enabled interactive choice: Home, Review Student Work, Assignment
+Review Actions, Selected Student Review (all three evidence states), Recover
+Retained Scan Pages, Resolve Scan Review Items, and All Active Scan Problems.
+See [Notes adoption and usage](docs/notes_tasks.md) for capture, return behavior,
+excluded prompts, privacy and direct Core CLI interoperability. Quillan's
+student-specific private review notes remain separate. Publication is pending #426.
 
 ### Assignment Management
 

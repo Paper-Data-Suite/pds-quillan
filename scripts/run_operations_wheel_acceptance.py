@@ -226,6 +226,16 @@ def run_acceptance(
             cwd=outside,
         )
 
+        _run(
+            [
+                str(python), "-I",
+                str(repository / "scripts" / "verify_installed_issue424_notes.py"),
+                "--work", str(work / "notes-acceptance"),
+                "--repository", str(repository),
+            ],
+            cwd=outside,
+        )
+
         return {
             "wheel": str(wheel),
             "sdist": str(sdist),
@@ -235,6 +245,7 @@ def run_acceptance(
             "application_acceptance": "passed",
             "routing_publication_acceptance": "passed",
             "operations_acceptance": "passed",
+            "notes_acceptance": "passed",
         }
     finally:
         _remove_generated_build_roots(repository)

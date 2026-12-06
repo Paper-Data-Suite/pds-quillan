@@ -186,3 +186,31 @@ These remain deliberately excluded rather than adding automatic input
 interception. Further task-screen adoption requires its own reviewed
 boundary and fresh-return tests; F verifies the nine enabled sites
 against the final prompt inventory and documents usage.
+
+
+## F — Integrated qualification
+
+Verify actual handler counts and the prompt census with
+`python -m scripts.verify_issue424_prompt_adoption`. The audit reports the
+exact enabled allowlist and the other direct prompt sites as excluded;
+the four indirect references remain reviewed as documented in A/B1.
+
+Use the existing isolated wheel build/operations acceptance runner; it
+now invokes `verify_installed_issue424_notes.py` from the same fresh
+environment, outside source and with isolated imports. The harness uses
+only dedicated synthetic workspaces. Actual installed Home, assignment,
+selected-student and recovery list loops capture records with synthetic
+input; fresh Core CLI processes verify them and create/edit lifecycle
+state visible back in Quillan. Tests verify cancellation, stale revision,
+conflict refusal and preservation, no duplicate note store, alternate
+workspace isolation and unchanged academic bytes. It emits only named
+check results, not note bodies. Existing C/D/E tests cover the other
+safe choices, actual recovery continuation and invalidated context.
+
+Final owner acceptance: use the isolated wheel in a real interactive
+terminal on the synthetic workspace produced by the runner, open Home
+option 6, capture a synthetic reflection, Back, then Quit. Verify one
+record through the Core CLI without printing its text. This is a bounded
+physical smoke, not a classroom-workspace or cross-device sync test.
+Full local regression, all CI jobs, owner physical smoke and source
+reconciliation precede source closeout. Publication remains #426.
