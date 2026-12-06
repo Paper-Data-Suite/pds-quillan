@@ -2,15 +2,22 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from PIL import Image
+from pds_core.route_registrations import load_route_registration, write_route_registration
+from pds_core.routing_models import RouteLocator
 from pds_core.scan_failure_metadata import (
     load_routing_failure_metadata,
+    routing_failure_metadata_path,
     routing_failure_metadata_from_dict,
     routing_failure_metadata_to_dict,
     write_routing_failure_metadata,
 )
+
+from pds_core.scan_retention import retain_source_scan
 
 from quillan.scan_recovery_completion import recover_scan_review_page
 from quillan.scan_recovery_inventory import (
@@ -175,4 +182,61 @@ def test_missing_evidence_does_not_hide_failure(tmp_path: Path) -> None:
     result.persisted.persisted.evidence_path.unlink()
     item = _only(root)
     assert item.state == "blocked"
+    assert item.actionable and not item.recovery_required
+
+
+def test_same_filename_and_page_distinct_retained_scans_are_not_duplicates(
+    tmp_path: Path,
+) -> None:
+    root, retained, locator, target = _fixture(tmp_path)
+    _write_assignment(root, class_id=locator.class_id, assignment_id=locator.work_id)
+    recover_scan_review_page(
+        root, FAILURE_ID, route_locator=locator, target=target, registry=_registry()
+    )
+    other = tmp_path / "second_scan" / retained.source_filename
+    other.parent.mkdir()
+    Image.new("RGB", (30, 20), "black").save(other)
+    second = retain_source_scan(root, other)
+    assert second.source_filename == retained.source_filename
+    assert second.source_scan_id != retained.source_scan_id
+    original = load_routing_failure_metadata(root, FAILURE_ID)
+    second_id = "failure_20260711T120001000000Z_b1b2c3d4e5f6"
+    write_routing_failure_metadata(
+        root,
+        replace(
+            original,
+            failure_id=second_id,
+            source_scan_id=second.source_scan_id,
+            source_sha256=second.source_sha256,
+            retained_source_path=second.retained_source_relative_path,
+        ),
+    )
+    before = _files(root)
+    inventory = discover_scan_recovery_inventory(root)
+    assert inventory.complete
+    assert {item.failure.failure_id: item.state for item in inventory.items} == {
+        FAILURE_ID: "ready_for_review",
+        second_id: "route_selection_required",
+    }
+    assert _files(root) == before
+
+
+def test_original_registered_route_conflict_does_not_hide_recovered_candidate(
+    tmp_path: Path,
+) -> None:
+    root, _, locator, target = _fixture(tmp_path, scoped=True)
+    _write_assignment(root, class_id=locator.class_id, assignment_id=locator.work_id)
+    recover_scan_review_page(
+        root, FAILURE_ID, route_locator=locator, target=target, registry=_registry()
+    )
+    original = load_routing_failure_metadata(root, FAILURE_ID)
+    other = RouteLocator("PDS2", locator.work, "rt_ffffffffffffffffffffffffffffffff")
+    registration = load_route_registration(root, locator)
+    write_route_registration(root, replace(registration, locator=other))
+    # Synthetic historical inconsistency: the original failure names a
+    # different valid registration, even though the physical page matches.
+    routing_failure_metadata_path(root, FAILURE_ID).unlink()
+    write_routing_failure_metadata(root, replace(original, route_locator=other))
+    item = _only(root)
+    assert item.state == "ambiguous"
     assert item.actionable and not item.recovery_required
