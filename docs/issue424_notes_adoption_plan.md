@@ -158,3 +158,31 @@ exceptional reselection path requires acknowledgement; normal Back does
 not. M and Q retain existing global navigation. All numeric choices,
 N/W/P/C/A/O/E and local teacher-note authoring remain unchanged. All
 child data-entry, confirmation, picker and draft prompts are excluded.
+
+
+## E — Recovery and scan-review inventory boundaries
+
+Enable the three remaining originally proposed prompts: retained-page
+recovery inventory, actionable Core routing-review list and combined
+Core/post-dispatch list. All share the D scoped adapter. Global and
+unscoped lists validate the selected workspace; assignment-scoped lists
+also validate the exact class roster and assignment. No route, failure,
+evidence, student or other academic identifier is sent to Core Notes.
+
+Every handled visit invalidates cached recovery/attention/history rows.
+The combined list reloads both the Core inventory and post-dispatch
+occurrences on the next redraw. No old numeric selection or prepared
+action survives a visit. Existing explicit recovery and decision
+confirmation, immutable Core history and evidence-identity checks remain
+authoritative. The result appears on the destination screen after clearing;
+M/Q and unsafe-context unwinds use the existing scoped adapter.
+
+The safe boundary is the list, not an in-progress routing decision.
+No Notes interception in global scope/source selectors, assignment
+pickers, post-dispatch-only actions, history/detail pauses, route
+selection, confirmation, teacher disposition messages, evidence paths,
+retry decisions, open-evidence selection, draft or other data entry.
+These remain deliberately excluded rather than adding automatic input
+interception. Further task-screen adoption requires its own reviewed
+boundary and fresh-return tests; F verifies the nine enabled sites
+against the final prompt inventory and documents usage.
