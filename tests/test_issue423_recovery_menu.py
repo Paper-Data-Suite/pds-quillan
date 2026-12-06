@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any, NoReturn
 
 import pytest
 
 import quillan.scan_recovery_menu as menu
 from quillan.scan_recovery_completion import recover_scan_review_page
+from quillan.scan_recovery_inventory import RecoveryInventory
 from tests.test_scan_recovery_assembly_issue419 import _prior_selected, _setup
 from tests.test_scan_recovery_dispatch_issue419 import _registry
 from tests.test_scan_recovery_menu_issue419 import _inputs, _ready
@@ -79,7 +81,7 @@ def test_navigation_only_reuses_inventory_until_explicit_refresh(
     real = menu.discover_scan_recovery_inventory
     calls = 0
 
-    def counted(workspace_root: Path):
+    def counted(workspace_root: Path) -> RecoveryInventory:
         nonlocal calls
         calls += 1
         return real(workspace_root)
@@ -98,13 +100,13 @@ def test_new_evidence_after_confirmation_prevents_stale_recovery(
 ) -> None:
     root, _, locator, target = _ready(tmp_path)
 
-    def external_recovery(_prepared, **_kwargs):
+    def external_recovery(_prepared: object, **_kwargs: Any) -> bool:
         recover_scan_review_page(
             root, FAILURE_ID, route_locator=locator, target=target, registry=_registry()
         )
         return True
 
-    def unexpected(*_args, **_kwargs):
+    def unexpected(*_args: Any, **_kwargs: Any) -> NoReturn:
         pytest.fail("Stale row must not trigger another recovery")
 
     monkeypatch.setattr(menu, "_confirm_recovery", external_recovery)
