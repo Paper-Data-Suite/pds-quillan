@@ -1,0 +1,76 @@
+# Issue #424 — Core Notes & Tasks adoption
+
+Baseline: Quillan main `1cc2fbca07c33d3bdd420516c38c46af1fbd2314`
+(#423 merged and owner-reconciled). This is an implementation plan, not a
+claim of Notes support or release qualification.
+
+## Architecture decisions
+
+- Core v0.6.7 published Python interfaces own parsing, Notes menu, records,
+  revision guards and storage. Quillan owns the selected workspace, local
+  navigation, caller context and refresh. No second record service or schema.
+- One explicit helper/controller boundary, used only at individually reviewed
+  safe menu-choice sites. Do not add global input interception. Require genuine
+  interactive I/O in production, with explicitly injected I/O in tests.
+- Core's `terminal.notes_command.v1`, `notes.records.v1` and `notes.menu.v1`
+  capabilities are necessary, not sufficient to prove consumer adoption.
+  A missing capability is different from a broken import.
+- Core result exit and durability are separate. Validate the opaque token;
+  map M/Q to the existing Quillan unwind exceptions; B/cancellation return
+  to a freshly validated caller screen. Never log note text or private
+  exceptions. Do not claim rollback when a change was committed or uncertain.
+- Pass only the explicit selected workspace in the first implementation;
+  optional validated non-student context is not required to capture a note.
+  Student identity stays local. No review.json private_notes migration,
+  automatic capture of student records, publication, or attention counts.
+- No open write, unsaved feedback draft, prepared recovery confirmation or
+  pending student-record mutation may be suspended.
+
+## Planned slices
+
+| Slice | Scope | Acceptance gate |
+| --- | --- | --- |
+| A | Baseline prompt census and dependency compatibility inventory | Source-only, no production change; record all input sites and proposed enabled boundaries |
+| B | Authenticated Core 0.6.7 dependency floor and consumer capability adapter | Update current compatibility and CI/install gates without rewriting historical release facts; verify exact released wheel, capability and result contracts |
+| C | Home and Review Student Work hub | Discoverable Notes & Tasks and :notes; B/M/Q/cancel, workspace changes, unavailable/failed/partial result tests |
+| D | Assignment and selected-student review | Fresh assignment/roster/student/revision validation; all three selected-student states; N/W/C/A/O/E and conditional local actions preserved |
+| E | Recovery, scan review and other safe task boundaries | Safe redraw and revalidation; no continuation with prepared route or stale inventory; audit remaining prompt exclusions |
+| F | Integrated and installed qualification, docs, closeout | Core CLI interoperability, shared-storage lifecycle, no academic writes, full regression/static checks and bounded real menu acceptance; #426 publication remains separate |
+
+Slice B needs an atomic compatibility audit: pyproject.toml, dependency and
+artifact verifiers, release compatibility, current CI pins, installed runners
+and current-version assertions. References to historical minimum Core 0.6.5
+qualifications are not automatically obsolete. Use official v0.6.7 bytes and
+published checksum evidence before changing the verifier.
+
+## Initial eligible boundary review
+
+The initial source review identifies these *proposed* locations; no interception
+has been enabled yet. The census records exact input calls and flags proposed
+sites, with the remainder disabled by default.
+
+| Owner | Function | Boundary / planned return |
+| --- | --- | --- |
+| menu.py | launch_menu | Home choice; rediscover selected workspace and validate active session context |
+| review_menu.py | launch_review_student_work_menu | Review hub choice; rebind and revalidate session before continuing |
+| review_menu.py | _launch_assignment_review_actions | Dashboard choice; reload exact class/work/roster and dashboard before returning to actions |
+| review_menu.py | _launch_selected_student_review | All three Select an option prompts; rebuild assignment read context, verify exact student membership and current review/submission; safely return to picker if invalid |
+| scan_recovery_menu.py | launch_scan_recovery_menu | Inventory choice only; discard cached inventory and revalidate scope after return |
+| scan_review_menu.py | _launch_core_review_menu, _launch_combined_review_menu | List choices only; refresh both inventory and scope before use |
+
+All other input sites are excluded pending explicit audit. This includes
+ordinary pauses, search and data entry, numeric values, note/comment text,
+filenames, confirmation, route/student/evidence selection within a prepared
+action, and any pending edit sequence. A numeric menu choice at a listed
+safe boundary is still a local action; the shared parser only recognizes
+the exact token :notes. Conditional shortcuts remain owned by existing code.
+Additional safe task boundaries may be enabled only with an updated census,
+controller-level tests and a defined refresh/return strategy.
+
+## Qualification boundaries
+
+No source version bump or production install. Use synthetic workspaces and
+isolated released Core; do not print note bodies, student data or production
+paths in receipts. No separately invented CLI writer. Full release packaging,
+native Windows x64/ARM64 qualification and coordinated shared UX belong to
+#426 / #425 as applicable. #427 remains an independent performance issue.
