@@ -74,3 +74,26 @@ isolated released Core; do not print note bodies, student data or production
 paths in receipts. No separately invented CLI writer. Full release packaging,
 native Windows x64/ARM64 qualification and coordinated shared UX belong to
 #426 / #425 as applicable. #427 remains an independent performance issue.
+
+
+## A acceptance and B1 release foundation
+
+Owner census: 284 direct input sites, 9 proposed and 275 disabled; exact
+anchors, lint and strict typing passed. The four indirect references were
+reviewed at the baseline:
+
+- `authoring_prompt_helpers.py:27`: identifier entry (DATA_ENTRY).
+- `authoring_prompt_helpers.py:40`: assignment-type entry (DATA_ENTRY).
+- `authoring_prompt_helpers.py:58`: optional display order (DATA_ENTRY).
+- `cli_app/handlers/rosters.py:94`: `args.input` CLI argument, not a prompt.
+
+All remain excluded.
+
+The official [Core #244 downstream handoff](https://github.com/Paper-Data-Suite/pds-core/blob/main/docs/issue244_v067_downstream_handoff.md)
+identifies release v0.6.7, commit `0431ecb992898772f150dbda761c411f00a7ec21`,
+wheel SHA-256 `f2e6cc3ce38683a9eb574782a6f61369be0f237ed4d19dd3e6a3fd55596dd0dd`.
+B1 extends the existing wheel verifier without removing earlier pins and
+probes the installed release's version, import locations, Notes capabilities,
+exact parser boundaries and noninteractive refusal. B2 will change the
+dependency floor, active verification gates and consumer adapter together.
+The B1 probe does not run an interactive menu or touch any workspace.
