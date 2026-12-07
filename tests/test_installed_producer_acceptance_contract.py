@@ -106,7 +106,7 @@ def test_current_release_harness_orders_installed_acceptance_before_persistence(
     assert "verify_installed_producer_acceptance.py" in source
     assert "verify_installed_issue421_reader_contract.py" in source
     assert "verify_installed_issue419_recovery.py" in source
-    assert "'--expected-core-version', '0.6.5'" in source
+    assert "'--expected-core-version', '0.6.7'" in source
     assert "Remove-Item Env:PYTHONPATH" in source
     assert "Release authorization: NOT GRANTED" in source
 

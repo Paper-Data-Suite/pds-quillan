@@ -9,6 +9,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from quillan.notes_handoff import (
+    handle_scoped_notes_choice,
+    interactive_notes_session,
+)
 from quillan.scan_recovery_completion import (
     CompletedScanRecovery,
     ScanRecoveryExecutionError,
@@ -128,9 +132,14 @@ def launch_scan_recovery_menu(
     if unscoped_only and class_id is not None:
         raise ValueError("Unscoped selection cannot specify a class or assignment.")
     inventory: RecoveryInventory | None = None
+    notes_notice: str | None = None
     while True:
         clear_screen()
         print_menu_header("Recover Retained Scan Pages")
+        if notes_notice is not None:
+            print(notes_notice)
+            print()
+            notes_notice = None
         if class_id is not None:
             print(f"Class: {class_id}; Assignment: {assignment_id}")
         print("Core 'resolved' means a routing decision, not recovered evidence.")
@@ -169,9 +178,16 @@ def launch_scan_recovery_menu(
         print()
         print(f"V. View completed and closed records ({len(history)})")
         print("R. Refresh recovery inventory")
+        if interactive_notes_session():
+            print(":notes. Notes & Tasks")
         print("B. Back")
         print()
         choice = input("Select a recovery or attention item: ").strip()
+        visit = handle_scoped_notes_choice(choice, workspace_root, class_id, assignment_id)
+        if visit is not None:
+            notes_notice = visit.message
+            inventory = None
+            continue
         if not choice or parse_navigation_choice(choice) is NavigationChoice.BACK:
             return 0
         if choice.casefold() == "v":

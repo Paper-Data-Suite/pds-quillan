@@ -241,6 +241,13 @@ from quillan.menu_context import (
     print_session_context,
     revalidate_menu_context,
 )
+from quillan.notes_handoff import (
+    NotesReturn,
+    handle_scoped_notes_choice,
+    handle_session_notes_choice,
+    interactive_notes_session,
+    print_session_notes_notice,
+)
 from quillan.menu_navigation import (
     NavigationChoice,
     navigation_hint,
@@ -278,14 +285,19 @@ def launch_review_student_work_menu(
         while True:
             clear_screen()
             print_menu_header("Review Student Work")
+            print_session_notes_notice(context)
             print_session_context(context)
             print("1. Assignment Review Actions")
             print("2. Scan Intake / Route Paper Responses")
             print("C. Manage active context")
             print("R. Resolve Scan Review Items")
+            if interactive_notes_session():
+                print(":notes. Notes & Tasks")
             print_navigation_options()
             print()
             choice = input("Select an option: ").strip()
+            if handle_session_notes_choice(choice, context):
+                continue
             navigation = parse_navigation_choice(choice)
             print()
 
@@ -1101,9 +1113,14 @@ def _launch_selected_student_review(
     from quillan.menu import clear_screen, print_menu_header
 
     current_student_id = student_id
+    notes_notice: str | None = None
     while True:
         clear_screen()
         print_menu_header("Selected Student Review")
+        if notes_notice is not None:
+            print(notes_notice)
+            print()
+            notes_notice = None
         read_context = _load_selected_review_read_context(
             workspace_root,
             class_id,
@@ -1172,9 +1189,21 @@ def _launch_selected_student_review(
                 print("1. View routed evidence status")
                 print("2. Refresh summary")
             _print_review_continuation(review_continuation)
+            if interactive_notes_session():
+                print(":notes. Notes & Tasks")
             print_navigation_options()
             print()
             choice = input("Select an option: ").strip()
+            visit = handle_scoped_notes_choice(
+                choice, workspace_root, class_id, assignment_id, current_student_id
+            )
+            if visit is not None:
+                if visit.disposition is NotesReturn.RESELECT:
+                    print(visit.message)
+                    input("Press Enter to continue...")
+                    return 0
+                notes_notice = visit.message
+                continue
             navigation = parse_navigation_choice(choice)
             print()
             if choice == "" or navigation is NavigationChoice.BACK:
@@ -1226,9 +1255,21 @@ def _launch_selected_student_review(
             print("2. View routed evidence status")
             print("3. Refresh summary")
             _print_review_continuation(review_continuation)
+            if interactive_notes_session():
+                print(":notes. Notes & Tasks")
             print_navigation_options()
             print()
             choice = input("Select an option: ").strip()
+            visit = handle_scoped_notes_choice(
+                choice, workspace_root, class_id, assignment_id, current_student_id
+            )
+            if visit is not None:
+                if visit.disposition is NotesReturn.RESELECT:
+                    print(visit.message)
+                    input("Press Enter to continue...")
+                    return 0
+                notes_notice = visit.message
+                continue
             navigation = parse_navigation_choice(choice)
             print()
             if choice == "" or navigation is NavigationChoice.BACK:
@@ -1268,9 +1309,21 @@ def _launch_selected_student_review(
         _print_compact_review_student_navigation(class_set_navigation)
         print()
         _print_compact_review_actions(class_set_navigation, review_continuation)
+        if interactive_notes_session():
+            print(":notes. Notes & Tasks")
         print()
 
         choice = input("Select an option: ").strip()
+        visit = handle_scoped_notes_choice(
+            choice, workspace_root, class_id, assignment_id, current_student_id
+        )
+        if visit is not None:
+            if visit.disposition is NotesReturn.RESELECT:
+                print(visit.message)
+                input("Press Enter to continue...")
+                return 0
+            notes_notice = visit.message
+            continue
         navigation = parse_navigation_choice(choice)
         print()
 
@@ -4669,9 +4722,14 @@ def _launch_assignment_review_actions(
 ) -> int:
     from quillan.menu import clear_screen, print_menu_header
 
+    notes_notice: str | None = None
     while True:
         clear_screen()
         print_menu_header("Assignment Review Actions")
+        if notes_notice is not None:
+            print(notes_notice)
+            print()
+            notes_notice = None
         print_active_context(workspace_root, class_id, assignment_id)
 
         dashboard = _load_review_dashboard(
@@ -4707,10 +4765,16 @@ def _launch_assignment_review_actions(
         print("S. Share Results with Meridian")
         print("F. Batch Feedback Export")
         print("G. Prepare Feedback for Printing / Sharing")
+        if interactive_notes_session():
+            print(":notes. Notes & Tasks")
         print_navigation_options()
         print()
 
         choice = input("Select an option: ").strip()
+        visit = handle_scoped_notes_choice(choice, workspace_root, class_id, assignment_id)
+        if visit is not None:
+            notes_notice = visit.message
+            continue
         navigation = parse_navigation_choice(choice)
         print()
 

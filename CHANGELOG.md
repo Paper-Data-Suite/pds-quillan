@@ -10,13 +10,16 @@ planning and do not by themselves represent releases.
 
 - Adopt PDS Core 0.6.5 producer reader-support metadata; declare exact
   `quillan_academic_result_reader_v1` for `quillan_academic_result_manifest_v1`.
-- Raise the Core floor to `pds-core>=0.6.5,<0.7`; no workspace migration.
+- The published v0.10.6 reader foundation used `pds-core>=0.6.5,<0.7`.
+- Current development (#424) raises the floor to `pds-core>=0.6.7,<0.7`
+  for the shared teacher-experience contract; no workspace migration. The
+  published wheel is unchanged; version and publication are owned by #426.
 - Include #419 registered-route failed scan recovery, historical replay,
   teacher-confirmed menu and CLI operations, and idempotent evidence persistence.
 - Preserve the exact public manifest and reader contract, so Quillan package
   version changes alone do not require Meridian or Vitrine releases.
 - Replace the historical multi-Core release matrix with one authenticated
-  Core 0.6.5 installed-wheel qualification.
+  Core 0.6.7 installed-wheel qualification for current development.
 
 ## 0.10.5 - 2026-10-03
 

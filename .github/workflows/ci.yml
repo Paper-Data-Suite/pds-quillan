@@ -49,19 +49,19 @@ jobs:
           }
           $pdftoppm.DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
           & (Join-Path $pdftoppm.DirectoryName "pdfinfo.exe") -v
-      - name: Download released Core 0.6.5
+      - name: Download released Core 0.6.7
         shell: python
         run: |
           import os
           from pathlib import Path
           from urllib.request import urlretrieve
-          url = "https://github.com/Paper-Data-Suite/pds-core/releases/download/v0.6.5/pds_core-0.6.5-py3-none-any.whl"
-          path = Path(os.environ["RUNNER_TEMP"]) / "pds_core-0.6.5-py3-none-any.whl"
+          url = "https://github.com/Paper-Data-Suite/pds-core/releases/download/v0.6.7/pds_core-0.6.7-py3-none-any.whl"
+          path = Path(os.environ["RUNNER_TEMP"]) / "pds_core-0.6.7-py3-none-any.whl"
           urlretrieve(url, path)
-      - name: Authenticate released Core 0.6.5
-        run: python scripts/verify_core_wheel.py "${{ runner.temp }}/pds_core-0.6.5-py3-none-any.whl" --core-version 0.6.5
+      - name: Authenticate released Core 0.6.7
+        run: python scripts/verify_core_wheel.py "${{ runner.temp }}/pds_core-0.6.7-py3-none-any.whl" --core-version 0.6.7
       - name: Install
-        run: python -m pip install "${{ runner.temp }}/pds_core-0.6.5-py3-none-any.whl" ".[dev]"
+        run: python -m pip install "${{ runner.temp }}/pds_core-0.6.7-py3-none-any.whl" ".[dev]"
       - name: Remove local build residue
         shell: python
         run: |
@@ -70,8 +70,8 @@ jobs:
           for path in (Path("build"), Path("quillan.egg-info")):
               if path.exists():
                   shutil.rmtree(path)
-      - name: Verify installed Core 0.6.5 identity
-        run: python scripts/verify_core_wheel.py "${{ runner.temp }}/pds_core-0.6.5-py3-none-any.whl" --core-version 0.6.5 --verify-installed
+      - name: Verify installed Core 0.6.7 identity
+        run: python scripts/verify_core_wheel.py "${{ runner.temp }}/pds_core-0.6.7-py3-none-any.whl" --core-version 0.6.7 --verify-installed
       - name: Dependency check
         run: python -m pip check
       - name: Full pytest
@@ -84,6 +84,8 @@ jobs:
         run: python scripts/check_documentation.py
       - name: Release compatibility
         run: python scripts/verify_release_compatibility.py
+      - name: Verify Notes prompt adoption
+        run: python -m scripts.verify_issue424_prompt_adoption
       - name: Repository hard cutover
         run: python -m pytest tests/test_pds2_only_repository_contract.py -q
       - name: Diff cleanliness
@@ -108,19 +110,19 @@ jobs:
           cache: pip
       - name: Install Poppler
         run: sudo apt-get update && sudo apt-get install -y poppler-utils
-      - name: Download released Core 0.6.5
+      - name: Download released Core 0.6.7
         shell: python
         run: |
           import os
           from pathlib import Path
           from urllib.request import urlretrieve
-          version = "0.6.5"
+          version = "0.6.7"
           filename = f"pds_core-{version}-py3-none-any.whl"
           url = f"https://github.com/Paper-Data-Suite/pds-core/releases/download/v{version}/{filename}"
           urlretrieve(url, Path(os.environ["RUNNER_TEMP"]) / filename)
-      - name: Authenticate exact Core 0.6.5
-        run: python scripts/verify_core_wheel.py "${{ runner.temp }}/pds_core-0.6.5-py3-none-any.whl" --core-version 0.6.5
+      - name: Authenticate exact Core 0.6.7
+        run: python scripts/verify_core_wheel.py "${{ runner.temp }}/pds_core-0.6.7-py3-none-any.whl" --core-version 0.6.7
       - name: Build tooling
         run: python -m pip install build packaging
-      - name: One isolated built-wheel publication and operations check
-        run: python scripts/run_operations_wheel_acceptance.py --repository . --work "${{ runner.temp }}/quillan-wheel" --core-wheel "${{ runner.temp }}/pds_core-0.6.5-py3-none-any.whl" --expected-core-version 0.6.5
+      - name: One isolated built-wheel publication, operations and Notes check
+        run: python scripts/run_operations_wheel_acceptance.py --repository . --work "${{ runner.temp }}/quillan-wheel" --core-wheel "${{ runner.temp }}/pds_core-0.6.7-py3-none-any.whl" --expected-core-version 0.6.7

@@ -24,7 +24,7 @@ def test_issue417_historical_evidence_and_new_core_are_independent() -> None:
     historical = (ROOT / "docs/v0.10.5_installed_reporting_review_acceptance.md").read_text(encoding="utf-8")
     current = (ROOT / "docs/release_process.md").read_text(encoding="utf-8")
     assert "Core 0.6.4" in historical
-    assert "pds-core>=0.6.5,<0.7" in current
+    assert "pds-core>=0.6.7,<0.7" in current
 
 def test_reporting_contract_matches_implemented_consolidated_pdf() -> None:
     text = (ROOT / "docs" / "assignment_reporting_contract.md").read_text(
@@ -37,10 +37,10 @@ def test_reporting_contract_matches_implemented_consolidated_pdf() -> None:
     assert "Reports must not convert ratings into percentages or grades." not in text
 
 
-def test_current_ci_runs_one_core_065_wheel_gate() -> None:
+def test_current_ci_runs_one_core_067_wheel_gate() -> None:
     current = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     assert "installed-wheel:" in current
-    assert "--expected-core-version 0.6.5" in current
+    assert "--expected-core-version 0.6.7" in current
 
 def test_historical_issue417_is_not_repeated_in_current_candidate() -> None:
     current = (ROOT / "scripts/validate_release_candidate.ps1").read_text(encoding="utf-8")

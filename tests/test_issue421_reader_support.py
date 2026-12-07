@@ -121,7 +121,7 @@ def test_core_floor_is_explicit_without_any_sibling_dependency() -> None:
     dependencies = [Requirement(value) for value in project["dependencies"]]
     core = [value for value in dependencies if value.name == "pds-core"]
     assert len(core) == 1
-    assert str(core[0].specifier) in {">=0.6.5,<0.7", "<0.7,>=0.6.5"}
+    assert str(core[0].specifier) in {">=0.6.7,<0.7", "<0.7,>=0.6.7"}
     assert {value.name for value in dependencies}.isdisjoint(
         {"pds-meridian", "pds-vitrine", "meridian", "vitrine"}
     )

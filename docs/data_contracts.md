@@ -2,7 +2,7 @@
 
 Current Core 0.6.5 reader binding: `quillan_academic_result_reader_v1` for `quillan_academic_result_manifest_v1`. Manifest serialization and consumer-neutral reader behavior are unchanged.
 
-Quillan v0.10.6 requires `pds-core>=0.6.5,<0.7`. Current release qualification uses the exact authenticated Core 0.6.5 endpoint.
+Quillan v0.10.6 requires `pds-core>=0.6.7,<0.7` in the current development source pending #426. The published v0.10.6 wheel retains its original >=0.6.5,<0.7 range. Current compatibility qualification uses the exact authenticated Core 0.6.7 endpoint; the reader and academic data contracts are unchanged.
 This dependency floor preserves routing contract `"1"`, PDS2 payloads,
 route-registration schema `"1"`, and the existing Quillan producer contracts. The
 Core dependency itself does not create Academic Work Registration, Academic Period,

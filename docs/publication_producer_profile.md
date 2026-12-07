@@ -79,7 +79,7 @@ Quillan declares an exact `PublicationReaderSupport` row for
 | Distribution | `quillan` |
 | Reader contract | `quillan_academic_result_reader_v1` |
 | Public reader | `quillan.academic_result_reader` |
-| Core minimum | `pds-core>=0.6.5,<0.7` |
+| Core minimum (development) | `pds-core>=0.6.7,<0.7` (#424); reader API originated in Core 0.6.5 |
 
 The declaration identifies an **existing public behavior contract**, not a
 Quillan package version, parsing callback, import path in Core metadata, or

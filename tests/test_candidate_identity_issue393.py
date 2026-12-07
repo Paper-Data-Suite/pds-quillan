@@ -28,7 +28,7 @@ def test_issue393_core_runtime_range_is_unchanged() -> None:
         for dependency in project["dependencies"]
         if dependency.startswith("pds-core")
     ]
-    assert core == ["pds-core>=0.6.5,<0.7"]
+    assert core == ["pds-core>=0.6.7,<0.7"]
 
 
 def test_issue393_installed_acceptance_targets_candidate_identity() -> None:
@@ -36,7 +36,7 @@ def test_issue393_installed_acceptance_targets_candidate_identity() -> None:
         encoding="utf-8"
     )
     assert 'EXPECTED_VERSION = "0.10.6"' in source
-    assert 'choices=("0.6.0", "0.6.2", "0.6.3", "0.6.4", "0.6.5")' in source
+    assert 'choices=("0.6.0", "0.6.2", "0.6.3", "0.6.4", "0.6.5", "0.6.7")' in source
     assert 'EXPECTED_VERSION = "0.9.0"' not in source
 
 

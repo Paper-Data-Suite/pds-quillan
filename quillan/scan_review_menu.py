@@ -15,6 +15,10 @@ from quillan.cli_app.output import (
     print_assignment_submission_assembly,
     print_assignment_submission_status,
 )
+from quillan.notes_handoff import (
+    handle_scoped_notes_choice,
+    interactive_notes_session,
+)
 from quillan.post_dispatch_review_resolution import (
     POST_DISPATCH_GENERIC_RESOLUTION_ACTIONS,
     PostDispatchReviewItem,
@@ -314,9 +318,14 @@ def _launch_core_review_menu(
     from quillan.scan_recovery_menu import _state_label, launch_scan_recovery_menu
 
     inventory = initial_inventory
+    notes_notice: str | None = None
     while True:
         clear_screen()
         print_menu_header("Resolve Scan Review Items")
+        if notes_notice is not None:
+            print(notes_notice)
+            print()
+            notes_notice = None
         print("Core routing decisions do not establish evidence recovery.")
         try:
             if inventory is None:
@@ -348,9 +357,16 @@ def _launch_core_review_menu(
             print(f"Review discovery reported {len(inventory.warnings)} warning(s).")
         print("R. Recover retained Core scan pages")
         print("Completed and closed records: use R, then V (read-only history).")
+        if interactive_notes_session():
+            print(":notes. Notes & Tasks")
         print_navigation_options()
         print()
         choice = input("Select a review item: ").strip()
+        visit = handle_scoped_notes_choice(choice, workspace_root, class_id, assignment_id)
+        if visit is not None:
+            notes_notice = visit.message
+            inventory = None
+            continue
         if choice.casefold() == "r":
             launch_scan_recovery_menu(
                 workspace_root, class_id, assignment_id,
@@ -896,9 +912,14 @@ def _launch_combined_review_menu(
     from quillan.menu_navigation import NavigationChoice, parse_navigation_choice
     from quillan.scan_recovery_menu import _state_label, launch_scan_recovery_menu
 
+    notes_notice: str | None = None
     while True:
         clear_screen()
         print_menu_header("All Active Scan Problems")
+        if notes_notice is not None:
+            print(notes_notice)
+            print()
+            notes_notice = None
         print("Checking current recovery state...", flush=True)
         try:
             inventory = discover_scan_recovery_inventory(workspace_root)
@@ -939,9 +960,15 @@ def _launch_combined_review_menu(
                 f"{len(inventory.warnings) + len(post.warnings)} warning(s)."
             )
         print("R. Recover retained Core scan pages")
+        if interactive_notes_session():
+            print(":notes. Notes & Tasks")
         print("B. Back")
         print()
         choice = input("Select a problem: ").strip()
+        visit = handle_scoped_notes_choice(choice, workspace_root, class_id, assignment_id)
+        if visit is not None:
+            notes_notice = visit.message
+            continue
         if choice == "" or parse_navigation_choice(choice) is NavigationChoice.BACK:
             return 0
         if choice.casefold() == "r":
