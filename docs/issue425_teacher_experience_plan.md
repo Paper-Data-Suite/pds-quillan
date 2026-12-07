@@ -1,0 +1,92 @@
+# Issue #425 — Shared teacher experience adoption plan
+
+## Baseline and authority
+
+Start at main `94942d87d58150990bd04a63447ba1d309af63a1`, the #424 squash
+merge after #423. Core v0.6.7 is the authenticated dependency; no new Core
+release, sibling import, or Suite private implementation is required. The
+released [teacher-experience contract](https://github.com/Paper-Data-Suite/pds-core/blob/v0.6.7/docs/teacher_experience_contract_v1.md)
+is normative; source-era availability caveats in that document do not override
+the qualified #244 release. #426 owns publication and production installation.
+
+## Initial conformance matrix
+
+| Boundary | Baseline source finding | Planned disposition |
+| --- | --- | --- |
+| Home, nested task, result and error screens | Existing common print_menu_header; Home has no task title; raw unconditional green ANSI | Delegate to Core teacher_ui; explicit Home title; audit header dominance on every transition |
+| Screen clearing | Existing clear_screen guards stdin/stdout TTY, uses cls/clear | Retain default; handle failed probes; no direct CLI/redirected clears |
+| Navigation | Local duplicate enum/parser/labels, local unwind exceptions | Delegate to Core public parser/labels; translate exceptions only at Quillan boundary; preserve local semantics |
+| Notes | #424 nine safe boundaries; 287 direct sites, 278 excluded at qualified head | Preserve existing adapter and audit, no widened interception |
+| Workspace and roster | Home 3 roster management, 4 workspace settings; local writers and paths | One shared Core classroom entry; preserve CLI and stable choices where safe, retire duplicate interactive mutation routes |
+| Classroom return | Existing workspace binding/Notes revalidation; no classroom return | Validate token, exit/durability/scopes; refresh school year, class, roster, assignment and standards; conservative reselection |
+| Diagnostic detail | Existing diagnostic dashboard and explicit details; raw paths/IDs in some routine screens | Inspect by task; move nonactionable details to optional Technical Details route; preserve actionable warnings and exact identity checks |
+| Installed interoperability | #424 installed Core/Quillan qualification | Extend existing single wheel runner and supported Suite composition proof; no source-only claim |
+| Academic contracts | #423 recovery reconciliation and #424 read-only return checks | Preserve evidence/ratings/feedback/publication/attention contracts; no new academic features |
+
+## Screen family review
+
+The source inventory covers all production Python files, with exact file/function/
+line, static prompt expressions, local navigation flags, header and clear calls,
+launch calls, ANSI sites and candidate diagnostic output. It is deliberately
+not a claim that each dynamic screen is conformant. Review each family against
+the actual traces and child result/error branches:
+
+- Home, Help, workspace settings and roster/class/student selection.
+- Assignment management, creation, validation, copying, presets, printable
+  packets, registration, manifests and publication.
+- Scan intake, post-route actions, recovery, Core-only and post-dispatch review,
+  route choices and explicit confirmations.
+- Assignment dashboard, class progress, student queue/selection, all selected
+  student states, evidence opening, page management, plain-paper creation,
+  continuation, requirements, review units, observations, ratings, feedback,
+  private teacher notes, workflow state and resubmission.
+- Student/batch feedback exports, print/share, reporting, Meridian sharing,
+  diagnostics and recoverable errors.
+
+## Implementation and acceptance sequence
+
+A: freeze baseline and capture current source inventory plus all 32 existing
+recorder-backed density workflows and their collection contract. Keep evidence
+outside the source tree, preserve the historical #379 report unchanged. The
+inventory reports candidates for manual review rather than guessing runtime
+transitions; no production changes in A.
+
+B: common header and clear policy, all screen families including results/errors;
+Core color capability and control rejection tests. Keep helper signature where
+practical, update obsolete tests that depend on raw ANSI, and preserve existing
+recorder instrumentation. Review existing screen-clear exceptions explicitly.
+
+C: Core navigation delegation and focused labels/density. Preserve B/M/Q and
+local N/W/H/numeric choices, data-entry/confirmation boundaries and #424 Notes.
+Compare current workflow metrics with A rather than the historic #379 counts.
+No additional routine prompts without a documented safety justification.
+
+D: in-process Core Workspace & Classroom Management and actual guarded
+administration/return tests, including workspace/year/class/roster/standards
+changes, cancellation, partial/uncertain result and stale-context refusal.
+Prefer Home boundary; avoid interrupting active producer writes. Do not create
+a second classroom registry or writer. Review old Home 3/4 compatibility and
+document any intentional changed interactive choices. Direct CLI stays stable.
+
+E: operational/privacy and diagnostics audit; teacher-safe labels, optional
+technical route, no misleading readiness/attention, no note bodies or student
+data in receipts. Qualify recovery, publication and direct CLI regression.
+
+F: integrated before/after workflow traces, full regression, static checks,
+installed-wheel and supported Suite entry-point evidence, real terminal
+acceptance on synthetic workspace, x64/ARM64 release-gate coordination,
+documentation and merge/reconciliation. Record unexecuted gates explicitly.
+Use existing CI and combined wheel acceptance rather than parallel pipelines.
+Do not claim publication until #426.
+
+## Baseline procedure
+
+Run `python -m scripts.audit_issue425_teacher_experience` and retain the JSON
+outside the repository. Run the existing marked density workflows with
+`QUILLAN_TEACHER_WORKFLOW_AUDIT=1` and capture their metrics. This uses the
+same real synthetic menu journeys and recorder contract from #379 and subsequent
+workflow improvements. Do not run the old report generator because it would
+overwrite its historical report. Compare the exact same matrix at F. Preserve
+prompt/clear counts and explain any changes to title-based transition counts.
+The #424 Notes allowlist must remain verified throughout. No classroom data,
+real note contents, or production workspace access is needed.
