@@ -253,7 +253,7 @@ def test_selecting_unscoped_core_does_not_fabricate_work_identity(
     assert "Assignment:" in detail
     assert "english12_p3" not in detail
     assert "essay_01" not in detail
-    assert screens[-1].output.startswith("\x1b[32mQuillan\x1b[0m\nScan Review")
+    assert screens[-1].output.startswith("Quillan\nScan Review")
 
 
 def test_post_dispatch_list_is_compact_and_detail_discloses_multi_identity(

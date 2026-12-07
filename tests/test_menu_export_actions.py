@@ -389,7 +389,7 @@ def test_assignment_assembly_action_clears_and_prints_focused_header(
 
     output = capsys.readouterr().out
     assert output.startswith("<clear>\n")
-    assert "Quillan\x1b[0m\nAssemble Routed Submissions" in output
+    assert "Quillan\nAssemble Routed Submissions" in output
     assert f"Class: {CLASS_ID}" in output
     assert f"Assignment: {ASSIGNMENT_ID}" in output
     assert "Unchanged manifests: 0" in output

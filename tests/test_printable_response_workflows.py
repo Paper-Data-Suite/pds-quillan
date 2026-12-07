@@ -638,6 +638,8 @@ def test_printable_response_density_uses_real_workflow(
     assert workflows.launch_printable_response_menu() == 0
 
     screens = recorder.screens(capsys.readouterr().out)
+    assert all(screen.output.startswith("Quillan\n") for screen in screens)
+    assert len(screens) == 7
     assert_focused_child_screen(
         screens,
         heading="Select Class for Printable Responses",

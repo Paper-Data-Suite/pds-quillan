@@ -105,6 +105,9 @@ def _prompt_open_generated_packet(
     workspace_root: Path,
     generated: object,
 ) -> None:
+    from quillan.cli_app.printable_response_output import (
+        print_generated_printable_response_packet,
+    )
     from quillan.printable_response_generation import GeneratedPrintableResponsePacket
     from quillan.menu_navigation import (
         NavigationChoice,
@@ -116,11 +119,13 @@ def _prompt_open_generated_packet(
     generated_path = generated.output_path
     _clear_screen()
     _print_menu_header("Printable Response Result")
-    print("Packet replaced." if generated.replaced_existing else "Packet created.")
-    print(f"Students: {generated.student_count}")
-    print(f"Pages per student: {generated.pages_per_student}")
-    print(f"Total physical pages: {generated.physical_page_count}")
-    print(f"Packet: {generated.output_relative_path}")
+    # Preserve the durable generation outcome and warnings on the same
+    # screen as the open actions, instead of clearing them immediately.
+    if generated.success:
+        print("Packet replaced." if generated.replaced_existing else "Packet created.")
+    else:
+        print("Packet installed with a partial failure; review the details below.")
+    print_generated_printable_response_packet(generated)
     print()
     print("1. Open packet")
     print("2. Open containing folder")
@@ -344,10 +349,12 @@ def prompt_generate_class_packet() -> int:
         print(f"Error: {error}")
         return 1
 
-    _clear_screen()
-    print_generated_printable_response_packet(generated)
     if generated.installed:
         _prompt_open_generated_packet(workspace_root, generated)
+    else:
+        _clear_screen()
+        _print_menu_header("Printable Response Result")
+        print_generated_printable_response_packet(generated)
     return 0 if generated.success else 1
 
 
@@ -374,7 +381,6 @@ def launch_printable_response_menu() -> int:
             if navigation is NavigationChoice.BACK:
                 return 0
             if choice == "1":
-                _clear_screen()
                 prompt_generate_class_packet()
             else:
                 print(f"Invalid selection. {navigation_hint()}")

@@ -90,3 +90,23 @@ overwrite its historical report. Compare the exact same matrix at F. Preserve
 prompt/clear counts and explain any changes to title-based transition counts.
 The #424 Notes allowlist must remain verified throughout. No classroom data,
 real note contents, or production workspace access is needed.
+
+
+## B1 — Common header and printable response transitions
+
+All existing callers of print_menu_header (including imported aliases) now
+delegate to the released Core teacher_ui renderer. Home has the explicit
+Teacher Home title. The optional context parameter is validated by Core and
+not inferred by the renderer. Noninteractive input or output forces plain
+text; Core alone decides ANSI/NO_COLOR/TERM/Windows VT support for real TTY
+output. Clear remains the default for real interactive transitions; failed
+TTY probes refuse effects. No global I/O replacement or Core private API.
+
+The printable packet journey no longer clears twice at entry, or clears
+the generated result before showing the open actions. Keep generation
+warnings/partial failure visible on the titled result screen, including
+noninstalled results. Expected representative density: seven prompts,
+seven clear-delimited screens (previously nine). No new confirmations.
+Other workflow families retain their existing prompts and clears in B1;
+B2 will address additional header/result gaps found by full trace review.
+No context-label or navigation redesign is included in B1.

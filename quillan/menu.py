@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from pds_core.scan_routes import scans_inbox_dir
+from pds_core.teacher_ui import TeacherScreenHeader, print_teacher_header
 from quillan.assignment_submission_assembly import assemble_assignment_submissions
 from quillan.cli_app.output import (
     print_assignment_submission_assembly,
@@ -65,14 +66,18 @@ class PostRouteTargetStatus:
         )
 
 
-def clear_screen() -> None:
-    """Clear an interactive terminal without affecting captured output."""
+def _interactive_terminal() -> bool:
+    """A real input/output terminal is required for screen effects."""
     try:
-        is_interactive = sys.stdin.isatty() and sys.stdout.isatty()
-    except (AttributeError, OSError):
-        is_interactive = False
+        return sys.stdin.isatty() and sys.stdout.isatty()
+    except Exception:
+        # Closed, redirected and unsupported streams must not cause effects.
+        return False
 
-    if is_interactive:
+
+def clear_screen() -> None:
+    """Clear by default at interactive boundaries; never clear a stream."""
+    if _interactive_terminal():
         os.system("cls" if os.name == "nt" else "clear")
 
 
@@ -87,11 +92,21 @@ def _pause_for_post_route_menu() -> None:
     input()
 
 
-def print_menu_header(title: str | None = None) -> None:
-    """Print the Quillan identity and an optional section title."""
-    print("\033[32mQuillan\033[0m")
-    if title:
-        print(title)
+def print_menu_header(
+    title: str | None = None, *, context_line: str | None = None
+) -> None:
+    """Use Core's validated identity renderer at Quillan screen boundaries.
+
+    Context is optional, already validated teacher-safe presentation text.
+    Do not infer workspace/class/student identity here.
+    """
+    header = TeacherScreenHeader(
+        "Quillan", "Teacher Home" if title is None else title, context_line
+    )
+    print_teacher_header(
+        header, output=sys.stdout,
+        color="auto" if _interactive_terminal() else "never",
+    )
     print()
 
 

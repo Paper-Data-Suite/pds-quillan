@@ -62,11 +62,11 @@ def test_help_density_recorder_captures_focus_and_parent_redraw(
     screens = recorder.screens(capsys.readouterr().out)
     assert_focused_child_screen(
         screens,
-        heading="Quillan\x1b[0m\nHelp",
+        heading="Quillan\nHelp",
         required_text="Assignment setup:",
         forbidden_parent_text="1. Assignment Management",
         parent_heading="1. Assignment Management",
-        result_heading="Quillan\x1b[0m\nHelp",
+        result_heading="Quillan\nHelp",
         unrelated_previous_text="4. Workspace Settings",
     )
     for screen in screens:
