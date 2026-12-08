@@ -154,3 +154,31 @@ codes remain visible; broader diagnostic privacy and status mapping are
 reserved for E. Direct CLI and stored codes are unchanged. All existing
 32 recorder journeys must preserve or improve baseline interaction costs
 and retain zero header gaps.
+
+
+## D1 — Released classroom boundary and context refresh
+
+Qualify the adapter independently before replacing Home choices in D2.
+Core v0.6.7 advertises classroom.menu.v1 and classroom.roster_edits.v1;
+require both plus contract version 1. Use the public in-process controller,
+not previews/private switches or subprocesses. No request workspace override:
+both sides resolve the effective current workspace, including saved
+preference changes and environment overrides. No class/work/student
+payload or draft is transferred. Core returns after durable operations.
+
+Before and after a visit, read the authoritative workspace/year and exact
+selected class, roster, assignment bytes and current Standards membership
+(if an assignment is selected). Preserve context only for verified unchanged
+no-change results. Clear selections for any durable/uncertain change or
+changed/unverifiable read; never restore a cached student or producer
+revision. A mismatched token, unrelated Notes scope or unexpected exception
+must not authorize Quit or claim rollback. Return sanitized notice and
+verified receipt separately. No producer writer. Home is the only planned
+caller; it holds no student or unfinished write.
+
+Tests exercise actual installed Core 0.6.7 navigation, cancelled removal,
+guarded enrollment removal, year close and isolated saved workspace switch,
+plus external changes, invalid receipts and noninteractive/missing capability
+gates. Source tests are not installed-wheel acceptance. D2 wires Home,
+updates help and compatibility tests, qualifies remaining Core admin paths
+and audits the transition; final installed and physical acceptance remain F.
