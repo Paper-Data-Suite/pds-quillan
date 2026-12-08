@@ -317,7 +317,7 @@ def test_assignment_review_actions_menu_includes_export_choices(
         heading="Assignment Review Actions",
         required_text=(
             f"Class: {CLASS_ID}",
-            f"Assignment: Synthetic Essay ({ASSIGNMENT_ID})",
+            f"Assignment: {ASSIGNMENT_ID} - Synthetic Essay",
         ),
         forbidden_parent_text="2. Scan Intake / Route Paper Responses",
         parent_heading="Review Student Work",
