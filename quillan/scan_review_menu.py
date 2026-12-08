@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import json
 from pathlib import Path
 from typing import Literal
 
@@ -66,6 +67,26 @@ _POST_ACTION_LABELS = {
     "deferred": "Defer for later",
     "other": "Other",
 }
+
+
+_POST_CATEGORY_LABELS = {
+    "observation_persistence": "Page observation could not be saved",
+    "routed_evidence_persistence": "Routed evidence could not be saved",
+    "submission_assembly": "Submission assembly failed",
+    "mixed_issuance": "Pages from different packets need review",
+    "manifest_conflict": "Submission manifest conflict",
+    "post_dispatch_integrity": "Evidence integrity needs review",
+}
+
+
+def _post_category_label(category: str) -> str:
+    return _POST_CATEGORY_LABELS.get(category, "Post-dispatch problem needs review")
+
+
+def _post_student_label(student_id: str | None, labels: dict[str, str]) -> str:
+    if student_id is None:
+        return "assignment-level"
+    return labels.get(student_id, student_id)
 
 
 def _active_core_items(
@@ -587,20 +608,25 @@ def _launch_post_dispatch_review_menu(
             print()
             pause_for_user()
             return 1
+        if discovery.warnings:
+            print("Discovery incomplete; additional problems may exist.")
+            print(f"Skipped malformed records: {len(discovery.warnings)}")
         if not discovery.items:
-            print("There are no unresolved or deferred post-dispatch problems.")
+            if not discovery.warnings:
+                print("There are no unresolved or deferred post-dispatch problems.")
+            else:
+                print("No actionable problems could be loaded. Inspect technical diagnostics.")
             print()
             pause_for_user()
-            return 0
+            return 1 if discovery.warnings else 0
+        labels = student_display_lookup(workspace_root, class_id)
         for index, item in enumerate(discovery.items, start=1):
             occurrence = item.occurrence.occurrence
-            student = occurrence.student_id or "assignment-level"
+            student = _post_student_label(occurrence.student_id, labels)
             print(
-                f"{index}. {occurrence.category}; {student}; "
+                f"{index}. {_post_category_label(occurrence.category)}; {student}; "
                 f"{item.display_status}"
             )
-        if discovery.warnings:
-            print(f"Skipped malformed records: {len(discovery.warnings)}")
         print("R. Recover retained Core scan pages")
         print("B. Back")
         print()
@@ -618,6 +644,39 @@ def _launch_post_dispatch_review_menu(
             )
 
 
+def _print_post_dispatch_technical_details(item: PostDispatchReviewItem) -> None:
+    """Local, explicitly requested diagnostic text; never a shared receipt."""
+    from quillan.menu import clear_screen, print_menu_header
+
+    occurrence = item.occurrence.occurrence
+    clear_screen()
+    print_menu_header("Technical Details")
+    print("Local diagnostics may contain student identifiers and paths.")
+    print("Do not post or share them without redaction.")
+    print(f"Failure ID: {occurrence.failure_id}")
+    print(f"Category: {occurrence.category}")
+    print(f"Stage: {json.dumps(occurrence.stage, ensure_ascii=True)}")
+    # Escape untrusted message text instead of emitting terminal controls.
+    print(f"What failed: {json.dumps(occurrence.failure_message, ensure_ascii=True)}")
+    for label, values in (
+        ("Issuance IDs", occurrence.issuance_ids),
+        ("Page IDs", occurrence.page_ids),
+        ("Route IDs", occurrence.route_ids),
+        ("Observation IDs", occurrence.observation_ids),
+        ("Source scan IDs", occurrence.source_scan_ids),
+    ):
+        if values:
+            print(f"{label}: {', '.join(values)}")
+    for path in (
+        *occurrence.possible_observation_paths,
+        *occurrence.possible_evidence_paths,
+        *occurrence.possible_manifest_paths,
+    ):
+        print(f"Possible durable path: {json.dumps(path, ensure_ascii=True)}")
+    print(f"Occurrence: {item.occurrence.relative_path}")
+    print()
+
+
 def _resolve_post_dispatch_item(
     workspace_root: Path, item: PostDispatchReviewItem
 ) -> None:
@@ -626,33 +685,21 @@ def _resolve_post_dispatch_item(
     occurrence = item.occurrence.occurrence
     clear_screen()
     print_menu_header("Post-Dispatch Problem Details")
-    print(f"Category: {occurrence.category}")
-    print(f"Stage: {occurrence.stage}")
-    print(f"What failed: {occurrence.failure_message}")
+    print(f"Problem: {_post_category_label(occurrence.category)}")
     print(f"Class: {occurrence.class_id}")
     print(f"Assignment: {occurrence.assignment_id}")
-    print(f"Student: {occurrence.student_id or 'assignment-level'}")
+    labels = student_display_lookup(workspace_root, occurrence.class_id)
+    print(f"Student: {_post_student_label(occurrence.student_id, labels)}")
+    print(f"Status: {item.display_status}")
     print(f"Issuances: {len(occurrence.issuance_ids)}")
     print(f"Pages: {len(occurrence.page_ids)}")
     print(f"Observations: {len(occurrence.observation_ids)}")
-    if occurrence.issuance_ids:
-        print(f"Issuance IDs: {', '.join(occurrence.issuance_ids)}")
-    if occurrence.page_ids:
-        print(f"Page IDs: {', '.join(occurrence.page_ids)}")
-    if occurrence.route_ids:
-        print(f"Route IDs: {', '.join(occurrence.route_ids)}")
-    if occurrence.observation_ids:
-        print(f"Observation IDs: {', '.join(occurrence.observation_ids)}")
-    if occurrence.source_scan_ids:
-        print(f"Source scan IDs: {', '.join(occurrence.source_scan_ids)}")
-    for path in (
-        *occurrence.possible_evidence_paths,
-        *occurrence.possible_manifest_paths,
-    ):
-        print(f"Possible durable path: {path}")
-    print(f"Occurrence: {item.occurrence.relative_path}")
+    print("Review the available actions before retrying or recording a decision.")
     print()
-    input("Press Enter to choose an action...")
+    print("T. Technical Details (local diagnostic information)")
+    # Reuse the existing acknowledgement boundary; no extra routine prompt.
+    while input("Press Enter to choose an action...").strip().casefold() == "t":
+        _print_post_dispatch_technical_details(item)
     _launch_post_dispatch_context_actions(workspace_root, item)
 
 
@@ -683,7 +730,9 @@ def _launch_post_dispatch_context_actions(
     print_menu_header("Choose Post-Dispatch Action")
     print(f"Class: {occurrence.class_id}")
     print(f"Assignment: {occurrence.assignment_id}")
-    print(f"Failure ID: {occurrence.failure_id}")
+    print(f"Problem: {_post_category_label(occurrence.category)}")
+    labels = student_display_lookup(workspace_root, occurrence.class_id)
+    print(f"Student: {_post_student_label(occurrence.student_id, labels)}")
     print()
     for index, (_, label) in enumerate(actions, start=1):
         print(f"{index}. {label}")
@@ -943,6 +992,7 @@ def _launch_combined_review_menu(
             print("There are no active scan problems for this assignment.")
         if not complete:
             print("Discovery incomplete; additional problems may exist.")
+        labels = student_display_lookup(workspace_root, class_id)
         for index, (source, item) in enumerate(combined, start=1):
             if isinstance(item, RecoveryInventoryItem):
                 failure = item.failure
@@ -952,7 +1002,8 @@ def _launch_combined_review_menu(
                 )
             else:
                 occurrence = item.occurrence.occurrence
-                label = f"{occurrence.category}; {occurrence.student_id or 'assignment-level'}"
+                student = _post_student_label(occurrence.student_id, labels)
+                label = f"{_post_category_label(occurrence.category)}; {student}"
             print(f"{index}. {source}: {label}")
         if inventory.warnings or post.warnings:
             print(

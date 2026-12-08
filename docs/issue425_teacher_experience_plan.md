@@ -199,3 +199,28 @@ handoff and refusal; update obsolete captured-ANSI assertions in test_cli.
 The released Core controller's own headers, prompts and operation limits
 remain Core-owned. Remaining actual administrative action coverage and
 installed integration are qualified with D2/F.
+
+
+## E1 — Post-dispatch operational presentation
+
+The standalone and combined post-dispatch lists display teacher-language
+problem categories and roster labels with exact ID fallback, preserving
+numbered selection identity. Routine problem and action screens retain
+class/work/student context, status, counts and action choices without raw
+failure messages, opaque failure/route/page/observation IDs or occurrence
+paths. T at the existing acknowledgement opens a separate titled local
+Technical Details screen; Enter continues to the unchanged numbered action
+route. Raw failure/stage/path strings in that explicit diagnostic screen
+are escaped, and a privacy notice discourages sharing without redaction.
+The normal journey has the same prompt/clear count. Confirmation and result
+screens still retain exact decision identity and persistence references;
+broader result formatting and Core recovery diagnostics are subsequent
+E work. Direct CLI, stored records, retry/resolution operations and Notes
+allowlist remain unchanged.
+
+If post-dispatch discovery has malformed-record warnings and no loadable
+items, show incomplete discovery rather than a clean bill of health and
+return nonzero. No change to discovery service, attention provider or
+readiness semantics; no implication that an empty partial inventory is
+complete. Tests cover default suppression, explicit diagnostic access,
+byte preservation, incomplete discovery, and routine workflow density.
