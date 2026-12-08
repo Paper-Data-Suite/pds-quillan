@@ -12,6 +12,11 @@ from pds_core.class_metadata import create_class_metadata, write_class_metadata_
 from pds_core.classes import load_class_roster, write_class_roster
 from pds_core.rosters import create_roster
 from pds_core.school_years import get_active_school_year, open_school_year
+from pds_core.standards import (
+    StandardsLibrary,
+    load_workspace_standards_library,
+    write_workspace_standards_library,
+)
 from pds_core.teacher_context import (
     SharedTeacherMenuRequest,
     SharedTeacherMenuResult,
@@ -162,9 +167,11 @@ def test_no_change_receipt_cannot_preserve_externally_changed_selection(
         elif change == "roster":
             (root / "classes" / CLASS / "roster.csv").unlink()
         elif change == "standards":
-            from tests.test_assignment_workflows import _write_standards_library_without_profiles
-
-            _write_standards_library_without_profiles(root)
+            current = load_workspace_standards_library(root)
+            assert current.profiles
+            replacement = StandardsLibrary(standards=current.standards, profiles=())
+            write_workspace_standards_library(root, replacement, overwrite=True)
+            assert load_workspace_standards_library(root) == replacement
         else:
             monkeypatch.setenv("PDS_WORKSPACE_ROOT", str(alternate))
         return "b\n"
