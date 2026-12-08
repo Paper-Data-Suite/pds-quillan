@@ -133,3 +133,24 @@ regressions exercise the actual menu paths without academic changes.
 Remaining gaps reported by this audit need explicit review; a zero count
 alone cannot prove universal screen conformance. Other teacher label and
 invalid-input improvements remain in C/E, shared classroom in D.
+
+
+## C1 — Shared navigation and routine review presentation
+
+Delegate standard controlled-prompt parsing, labels and invalid-selection
+hint to released Core menu_navigation. Keep Quillan NavigationChoice and
+the two local unwind exception classes stable; translate only Core's two
+navigation exceptions at the adapter boundary. All flag combinations and
+non-navigation tokens are exercised against the released Core parser. No
+global input interception, no new commands, no change to local N/W/H or
+numeric/confirmation semantics; #424 Notes dispatch remains separate.
+
+Remove duplicate class/assignment blocks from the selected-student and
+compact assignment review summaries; retain the existing active-context
+block and the student identity, progress, and attention counts. Translate
+two observed routine warning codes into actionable teacher language and
+use the existing review state label in feedback screens. Unknown warning
+codes remain visible; broader diagnostic privacy and status mapping are
+reserved for E. Direct CLI and stored codes are unchanged. All existing
+32 recorder journeys must preserve or improve baseline interaction costs
+and retain zero header gaps.

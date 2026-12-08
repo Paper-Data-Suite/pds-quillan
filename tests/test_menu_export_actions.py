@@ -963,3 +963,24 @@ def test_invalid_report_selection_redraws_with_visible_notice(
     assert "Invalid selection. Please choose a listed report" in screens[1].output
     assert len(recorder.prompts) == 2
     assert {path: path.read_bytes() for path in workspace.rglob("*") if path.is_file()} == before
+
+
+def test_assignment_dashboard_renders_context_once(
+    workspace: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    recorder = MenuScreenRecorder(
+        _enter_assignment_review_actions() + _exit_assignment_review_actions_to_main()
+    )
+    recorder.install(monkeypatch)
+    assert main(["menu"]) == 0
+    screens = recorder.screens(capsys.readouterr().out)
+    roots = [screen.output for screen in screens
+             if screen.output.startswith("Quillan\nAssignment Review Actions\n")]
+    assert roots
+    for root in roots:
+        assert root.count(f"Class: {CLASS_ID}") == 1
+        assert root.count("Assignment: ") == 1
+        assert "Students: " in root
+        assert "Outstanding scan-recovery attention:" in root

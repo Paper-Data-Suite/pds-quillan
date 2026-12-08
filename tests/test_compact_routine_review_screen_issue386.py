@@ -273,6 +273,10 @@ def test_compact_review_root_has_recorder_backed_task_hierarchy(
     roots = [screen.output for screen in screens if "Selected Student Review" in screen.output]
     assert len(roots) == 1
     root = roots[0]
+    assert root.count(f"Class: {CLASS_ID}") == 1
+    assert root.count("Assignment: ") == 1
+    assert "Warning: No review record exists yet." in root
+    assert "Warning: missing_review" not in root
     for expected in (
         "O. Open Evidence",
         "C. Continue Review — Review minimum requirements",

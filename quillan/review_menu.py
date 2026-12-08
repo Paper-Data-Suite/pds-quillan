@@ -855,7 +855,18 @@ def _print_compact_review_student_navigation(
     if navigation.current.category == "attention_required":
         print(f"Attention: {navigation.current.reason_code}")
     for warning in navigation.current.warnings:
-        print(f"Warning: {warning}")
+        print(f"Warning: {_teacher_review_warning(warning)}")
+
+
+def _teacher_review_warning(code: str) -> str:
+    """Translate known routine workflow codes without concealing unknown ones."""
+    return {
+        "missing_review": "No review record exists yet.",
+        "workflow_state_ahead_of_minimum_requirements": (
+            "Review progress is ahead of the recorded minimum requirements. "
+            "Review minimum requirements before continuing."
+        ),
+    }.get(code, code)
 
 
 def _print_compact_review_actions(
@@ -1913,8 +1924,7 @@ def _print_review_summary(
         if display_name == student_id
         else f"{display_name} ({student_id})"
     )
-    print(f"Class: {class_id}")
-    print(f"Assignment: {assignment_id}")
+    # The selected-review root already renders the exact active context.
     print(f"Student: {student_label}")
     print(f"Submission: {submission['status']}")
     print(f"Routed evidence files: {routed['file_count']}")
@@ -3118,7 +3128,7 @@ def _print_overall_rating_status(
     print(f"Ratings recorded: {len(rated)}")
     print(f"Missing ratings: {max(len(focus_standard_ids) - len(rated), 0)}")
     status = review_progress_status(record)
-    print(f"Current review state: {status.review_state}")
+    print(f"Current review state: {status.review_state_label}")
     if status.is_returned_without_full_review:
         print(f"Observations: {status.observations_status_label}")
         print(f"Ratings: {status.ratings_status_label}")
@@ -4456,7 +4466,7 @@ def _menu_export_student_feedback(
     )
     if record is not None:
         status = review_progress_status(record)
-        print(f"Current review state: {status.review_state}")
+        print(f"Current review state: {status.review_state_label}")
         if status.is_returned_without_full_review:
             print("This will export returned-work feedback.")
         elif not status.feedback_composed:
@@ -5905,8 +5915,7 @@ def _print_compact_assignment_dashboard(
         pages.get(state, 0)
         for state in ("missing", "duplicate", "needs_rescan", "present_unselected")
     )
-    print(f"Class: {dashboard.class_id}")
-    print(f"Assignment: {dashboard.assignment_title} ({dashboard.assignment_id})")
+    # The assignment dashboard's caller already displays the active context.
     if completion is None:
         print(f"Students discovered: {len(dashboard.students)}")
         print("Review completion: unavailable")
