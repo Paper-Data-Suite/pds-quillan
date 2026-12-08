@@ -182,3 +182,20 @@ plus external changes, invalid receipts and noninteractive/missing capability
 gates. Source tests are not installed-wheel acceptance. D2 wires Home,
 updates help and compatibility tests, qualifies remaining Core admin paths
 and audits the transition; final installed and physical acceptance remain F.
+
+
+## D2 — Home adoption
+
+Home 3 opens the released shared classroom controller via the D1 adapter.
+Remove legacy roster and workspace dispatch from Home; old 4 offers migration
+guidance without an extra pause. Keep Help 5 and Notes 6, and preserve the
+internal legacy helpers and direct CLI for compatibility (no Home fallback).
+Noninteractive selection is refused by the adapter without reading Core input.
+Display a one-shot classroom notice after clearing on Home; verified Quit
+displays the outcome before the existing Quillan exit. Back and Main Menu
+return to the same Home loop. No new Notes prompt site or producer writer.
+Retain old helper regression tests directly, separately test actual Home
+handoff and refusal; update obsolete captured-ANSI assertions in test_cli.
+The released Core controller's own headers, prompts and operation limits
+remain Core-owned. Remaining actual administrative action coverage and
+installed integration are qualified with D2/F.

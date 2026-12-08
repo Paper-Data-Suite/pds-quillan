@@ -173,12 +173,22 @@ The top-level menu is:
 ```text
 1. Assignment Management
 2. Review Student Work
-3. Roster Management
-4. Workspace Settings
+3. Workspace & Classroom Management — interactive only
 5. Help
 6. Notes & Tasks (:notes) — interactive only
 Q. Quit
 ```
+
+### Workspace & Classroom Management (current development, Issue #425)
+
+Home option 3 opens Core's shared in-process administrative menu in an
+interactive session. Workspace preferences, school-year administration,
+class creation, roster import and individual enrollment edits, and existing
+Standards profile membership use Core's guarded review/confirmation services.
+Old Home option 4 points to option 3; Help (5) and Notes (6) remain stable.
+After returning, Quillan reloads context and clears stale selections.
+Use the existing direct CLI for scripted administration; no academic records
+are automatically rewritten. See [workspace lifecycle](docs/workspace_lifecycle.md).
 
 ### Notes & Tasks (current development, Issue #424)
 

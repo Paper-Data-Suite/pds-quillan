@@ -10,6 +10,8 @@ import pytest
 
 from quillan.cli import main
 import quillan.cli_app.handlers.workspace as cli_workspace
+from quillan.menu import launch_workspace_menu
+from quillan.roster_workflows import launch_roster_menu
 
 
 def _menu_input(
@@ -67,11 +69,12 @@ def test_cli_without_command_displays_menu_options_and_exits(
 
     output = (lambda captured: captured.out + captured.err)(capsys.readouterr())
     assert "Quillan" in output
-    assert "\033[32mQuillan\033[0m" in output
+    assert "\033[" not in output
     assert "1. Assignment Management" in output
     assert "2. Review Student Work" in output
-    assert "3. Roster Management" in output
-    assert "4. Workspace Settings" in output
+    assert "3. Workspace & Classroom Management" in output
+    assert "4. Workspace Settings" not in output
+    assert "3. Roster Management" not in output
     assert "5. Help" in output
     assert "Q. Quit" in output
     assert "6. Exit" not in output
@@ -360,11 +363,12 @@ def test_menu_dispatch_displays_options_and_exits(
     output = (lambda captured: captured.out + captured.err)(capsys.readouterr())
 
     assert "Quillan" in output
-    assert "\033[32mQuillan\033[0m" in output
+    assert "\033[" not in output
     assert "1. Assignment Management" in output
     assert "2. Review Student Work" in output
-    assert "3. Roster Management" in output
-    assert "4. Workspace Settings" in output
+    assert "3. Workspace & Classroom Management" in output
+    assert "4. Workspace Settings" not in output
+    assert "3. Roster Management" not in output
     assert "5. Help" in output
     assert "Q. Quit" in output
     assert "6. Exit" not in output
@@ -415,7 +419,7 @@ def test_main_menu_opens_assignment_management_submenu(
     assert main(["menu"]) == 0
     output = (lambda captured: captured.out + captured.err)(capsys.readouterr())
     assert "Assignment Management" in output
-    assert "\033[32mQuillan\033[0m" in output
+    assert "\033[" not in output
     assert "Create writing assignment" in output
     assert "View/validate assignment" in output
     assert "Printable Response Pages" in output
@@ -423,13 +427,13 @@ def test_main_menu_opens_assignment_management_submenu(
     assert "Goodbye." in output
 
 
-def test_main_menu_opens_roster_management_submenu(
+def test_legacy_roster_helper_retains_direct_behavior(
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _menu_input(monkeypatch, ["3", "b", "q"])
+    _menu_input(monkeypatch, ["b"])
 
-    assert main(["menu"]) == 0
+    launch_roster_menu()
     output = (lambda captured: captured.out + captured.err)(capsys.readouterr())
     assert "Roster Management" in output
     assert "Create class roster" in output
@@ -437,7 +441,6 @@ def test_main_menu_opens_roster_management_submenu(
     assert "Edit class roster" in output
     assert "Validate class roster" in output
     assert "Back" in output
-    assert "Goodbye." in output
 
 
 def test_workspace_menu_reuses_workspace_show_handler(
@@ -453,9 +456,12 @@ def test_workspace_menu_reuses_workspace_show_handler(
         return 0
 
     monkeypatch.setattr(cli_workspace, "show_workspace", handle_workspace_show)
-    _menu_input(monkeypatch, ["4", "1", "", "b", "q"])
+    _menu_input(monkeypatch, ["1", "", "b"])
 
-    assert main(["menu"]) == 0
+    launch_workspace_menu(
+        cli_workspace.show_workspace, cli_workspace.set_workspace,
+        cli_workspace.validate_workspace, cli_workspace.reset_workspace,
+    )
     output = (lambda captured: captured.out + captured.err)(capsys.readouterr())
 
     assert calls == 1
@@ -484,9 +490,12 @@ def test_workspace_menu_sets_workspace_folder(
         return 0
 
     monkeypatch.setattr(cli_workspace, "set_workspace", handle_workspace_set)
-    _menu_input(monkeypatch, ["4", "2", str(workspace_root), "", "b", "q"])
+    _menu_input(monkeypatch, ["2", str(workspace_root), "", "b"])
 
-    assert main(["menu"]) == 0
+    launch_workspace_menu(
+        cli_workspace.show_workspace, cli_workspace.set_workspace,
+        cli_workspace.validate_workspace, cli_workspace.reset_workspace,
+    )
     output = (lambda captured: captured.out + captured.err)(capsys.readouterr())
 
     assert calls == [str(workspace_root)]
@@ -508,9 +517,12 @@ def test_workspace_menu_blank_set_cancels_without_change(
         return 0
 
     monkeypatch.setattr(cli_workspace, "set_workspace", handle_workspace_set)
-    _menu_input(monkeypatch, ["4", "2", "  ", "", "b", "q"])
+    _menu_input(monkeypatch, ["2", "  ", "", "b"])
 
-    assert main(["menu"]) == 0
+    launch_workspace_menu(
+        cli_workspace.show_workspace, cli_workspace.set_workspace,
+        cli_workspace.validate_workspace, cli_workspace.reset_workspace,
+    )
     output = (lambda captured: captured.out + captured.err)(capsys.readouterr())
 
     assert calls == 0
@@ -535,9 +547,12 @@ def test_workspace_menu_validates_current_workspace(
         "validate_workspace",
         handle_workspace_validate,
     )
-    _menu_input(monkeypatch, ["4", "3", "", "b", "q"])
+    _menu_input(monkeypatch, ["3", "", "b"])
 
-    assert main(["menu"]) == 0
+    launch_workspace_menu(
+        cli_workspace.show_workspace, cli_workspace.set_workspace,
+        cli_workspace.validate_workspace, cli_workspace.reset_workspace,
+    )
     assert calls == 1
     assert "Workspace validated successfully" in (lambda captured: captured.out + captured.err)(capsys.readouterr())
 
@@ -562,9 +577,12 @@ def test_workspace_menu_resets_saved_preference(
         "reset_workspace",
         handle_workspace_reset,
     )
-    _menu_input(monkeypatch, ["4", "4", "", "b", "q"])
+    _menu_input(monkeypatch, ["4", "", "b"])
 
-    assert main(["menu"]) == 0
+    launch_workspace_menu(
+        cli_workspace.show_workspace, cli_workspace.set_workspace,
+        cli_workspace.validate_workspace, cli_workspace.reset_workspace,
+    )
     output = (lambda captured: captured.out + captured.err)(capsys.readouterr())
 
     assert calls == 1

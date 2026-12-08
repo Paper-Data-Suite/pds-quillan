@@ -11,6 +11,7 @@ from pathlib import Path
 from pds_core.scan_routes import scans_inbox_dir
 from pds_core.teacher_ui import TeacherScreenHeader, print_teacher_header
 from quillan.assignment_submission_assembly import assemble_assignment_submissions
+from quillan.classroom_handoff import visit_classroom
 from quillan.cli_app.output import (
     print_assignment_submission_assembly,
     print_assignment_submission_status,
@@ -139,8 +140,11 @@ def print_menu_help() -> None:
     print("Feedback and reports:")
     print("  Export teacher-authored feedback and assignment CSV reports.")
     print()
-    print("Workspace settings:")
-    print("  Show, select, or validate the shared Paper Data Suite workspace.")
+    print("Workspace & Classroom Management:")
+    print("  Home option 3 opens shared Core workspace, year, class, roster and Standards management.")
+    print("  Administrative changes require Core review and confirmation.")
+    print("  Direct workspace and roster commands remain available; see quillan --help.")
+    print("  Use pds-core workspace --help for shared administration.")
     print()
     print("Notes & Tasks:")
     print("  Enter :notes in Home, Review Student Work, assignment review,")
@@ -736,11 +740,14 @@ def launch_menu(
             print_menu_header()
             _rebind_session_workspace(context)
             print_session_notes_notice(context)
+            if context.classroom_notice is not None:
+                print(context.classroom_notice)
+                print()
+                context.classroom_notice = None
             print_session_context(context)
             print("1. Assignment Management")
             print("2. Review Student Work")
-            print("3. Roster Management")
-            print("4. Workspace Settings")
+            print("3. Workspace & Classroom Management")
             print("5. Help")
             if interactive_notes_session():
                 print("6. Notes & Tasks (:notes)")
@@ -760,15 +767,22 @@ def launch_menu(
             elif choice == "2":
                 launch_review_student_work_menu(context)
             elif choice == "3":
-                launch_roster_menu()
-            elif choice == "4":
-                launch_workspace_menu(
-                    workspace_show,
-                    workspace_set,
-                    workspace_validate,
-                    workspace_reset,
-                    context,
+                visit = visit_classroom(
+                    context, interactive=_interactive_terminal(),
+                    read_line=sys.stdin.readline, output=sys.stdout,
+                    error_output=sys.stderr,
                 )
+                if visit.quit_requested:
+                    print(visit.message)
+                    raise QuitQuillan
+                context.classroom_notice = visit.message
+                continue
+            elif choice == "4":
+                context.classroom_notice = (
+                    "Workspace Settings moved to option 3, "
+                    "Workspace & Classroom Management."
+                )
+                continue
             elif choice == "5":
                 clear_screen()
                 print_menu_help()

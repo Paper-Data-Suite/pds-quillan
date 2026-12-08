@@ -31,7 +31,7 @@ def test_menu_help_is_current_concise_and_side_effect_free(
         "Scan intake and review:",
         "Student review:",
         "Feedback and reports:",
-        "Workspace settings:",
+        "Workspace & Classroom Management:",
     ):
         assert category in output
     assert "quillan --help" in output
@@ -67,7 +67,7 @@ def test_help_density_recorder_captures_focus_and_parent_redraw(
         forbidden_parent_text="1. Assignment Management",
         parent_heading="1. Assignment Management",
         result_heading="Quillan\nHelp",
-        unrelated_previous_text="4. Workspace Settings",
+        unrelated_previous_text="3. Workspace & Classroom Management",
     )
     for screen in screens:
         print(f"--- CLEAR EVENT {screen.clear_number} ---")
