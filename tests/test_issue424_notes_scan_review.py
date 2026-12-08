@@ -232,7 +232,7 @@ def test_combined_list_reloads_new_post_dispatch_occurrence(
     _inputs(monkeypatch, [":notes", "b"])
     assert _launch("combined", root, locator) == 0
     output = capsys.readouterr().out
-    assert output.count("Post-dispatch: submission_assembly") == 1
+    assert output.count("Post-dispatch: Submission assembly failed; Student Synthetic (00107)") == 1
     assert "No Notes changes reported." in output
     assert not list_notes(root)
 
