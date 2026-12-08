@@ -38,6 +38,8 @@ def _fixture(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Men
     # Even if a future test exercises preference writes, never use real config.
     monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
     open_school_year(root, YEAR, opened_at=START)
     write_class_metadata_for_class(
         root, create_class_metadata(CLASS, YEAR, created_at=START)
