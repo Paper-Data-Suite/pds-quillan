@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from io import StringIO
+import os
 import sys
 
 import pytest
@@ -86,9 +87,13 @@ def test_clear_policy(
     calls: list[str] = []
     monkeypatch.setattr(sys, "stdin", source())
     monkeypatch.setattr(sys, "stdout", target())
-    monkeypatch.setattr(menu.os, "system", lambda command: calls.append(command) or 0)
+    def fake_system(command: str) -> int:
+        calls.append(command)
+        return 0
+
+    monkeypatch.setattr(os, "system", fake_system)
     menu.clear_screen()
-    assert calls == (["cls" if menu.os.name == "nt" else "clear"] if expected else [])
+    assert calls == (["cls" if os.name == "nt" else "clear"] if expected else [])
 
 
 def test_broken_stream_probe_uses_plain_header(monkeypatch: pytest.MonkeyPatch) -> None:
