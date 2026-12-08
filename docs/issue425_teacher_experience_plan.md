@@ -110,3 +110,26 @@ seven clear-delimited screens (previously nine). No new confirmations.
 Other workflow families retain their existing prompts and clears in B1;
 B2 will address additional header/result gaps found by full trace review.
 No context-label or navigation redesign is included in B1.
+
+
+## B2 — Clear ownership and screen-header evidence
+
+Assignment creation owns its initial clear/title before workspace resolution
+(including failure), eliminating the extra parent clear. Legacy roster editing
+also owns its first clear/title. Keep the parent clear for child workflows
+which only print a header. Assignment Reports invalid choice redraws the
+titled list with a one-shot visible instruction instead of an empty clear;
+valid actions and B/M/Q semantics are unchanged. No new prompt.
+
+The existing 32-workflow recorder contract now emits a separate
+QUILLAN SCREEN HEADER AUDIT block with per-workflow screen counts and
+clear-event indexes for blank, missing-identity and missing-title segments.
+It reports no screen text or answers, and leaves existing quantitative
+metric shape and historical audit intact. It detects gaps in recorded
+clear-delimited output, not all possible branches or screens without clears.
+Representative assignment creation expects 14 rather than 15 screens;
+repeated creation should save two clears. Roster and invalid-report
+regressions exercise the actual menu paths without academic changes.
+Remaining gaps reported by this audit need explicit review; a zero count
+alone cannot prove universal screen conformance. Other teacher label and
+invalid-input improvements remain in C/E, shared classroom in D.

@@ -26,6 +26,7 @@ import pytest
 
 from quillan.menu_navigation import QuitQuillan, ReturnToMainMenu
 import quillan.roster_workflows as workflows
+from tests.menu_screen_recorder import MenuScreenRecorder
 
 
 def _roster(class_id: str = "synthetic_class") -> Roster:
@@ -791,3 +792,21 @@ def test_roster_menu_invalid_selection_and_keyboard_interrupt(
     monkeypatch.setattr("builtins.input", interrupt)
     assert workflows.launch_roster_menu() == 0
     assert "Exiting roster menu." in capsys.readouterr().out
+
+
+def test_roster_edit_entry_has_no_empty_screen(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    path = write_class_roster(tmp_path, _roster())
+    before = path.read_bytes()
+    monkeypatch.setattr(workflows, "resolve_workspace_root", lambda: tmp_path)
+    recorder = MenuScreenRecorder(["3", "b", "", "b"])
+    recorder.install(monkeypatch)
+    assert workflows.launch_roster_menu() == 0
+    screens = recorder.screens(capsys.readouterr().out)
+    assert len(screens) == 3
+    assert screens[1].output.startswith("Quillan\nEdit Class Roster\n")
+    assert all(screen.output.startswith("Quillan\n") for screen in screens)
+    assert path.read_bytes() == before

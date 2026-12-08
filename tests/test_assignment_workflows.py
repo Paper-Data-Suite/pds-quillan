@@ -1318,6 +1318,8 @@ def test_assignment_creation_density_uses_real_workflow(
     assert workflows.launch_assignment_menu() == 0
 
     screens = recorder.screens(capsys.readouterr().out)
+    assert len(screens) == 14
+    assert all(screen.output.startswith("Quillan\n") for screen in screens)
     assert_focused_child_screen(
         screens,
         heading="Create Writing Assignment",

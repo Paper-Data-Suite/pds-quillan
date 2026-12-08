@@ -5935,10 +5935,15 @@ def _menu_export_assignment_reports(
     from quillan.menu import clear_screen, print_menu_header
     from quillan.menu_navigation import NavigationChoice, parse_navigation_choice
 
+    invalid_selection = False
     while True:
         clear_screen()
         print_menu_header("Assignment Reports")
         print_active_context(workspace_root, class_id, assignment_id)
+        if invalid_selection:
+            print("Invalid selection. Please choose a listed report or B, M, or Q.")
+            print()
+            invalid_selection = False
         print("1. Generate reporting packet")
         print("2. Comprehensive Class Summary")
         print("3. Focus Standard Summary")
@@ -5950,6 +5955,9 @@ def _menu_export_assignment_reports(
         choice = input("Select report: ").strip()
         if choice == "" or parse_navigation_choice(choice) is NavigationChoice.BACK:
             return
+        if choice not in {"1", "2", "3", "4", "5", "6"}:
+            invalid_selection = True
+            continue
         clear_screen()
         if choice == "1":
             print_menu_header("Generate Reporting Packet")
@@ -5981,7 +5989,5 @@ def _menu_export_assignment_reports(
             _menu_export_assignment_results_manifest(
                 workspace_root, class_id, assignment_id
             )
-        else:
-            continue
         print()
         input("Press Enter to return to reports...")

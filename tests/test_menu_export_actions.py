@@ -945,3 +945,21 @@ def test_menu_export_standards_summary_invalid_overwrite_cancels_without_writing
     output = capsys.readouterr().out
     assert "Export canceled. Please enter y or n." in output
     assert not summary_path.exists()
+
+
+def test_invalid_report_selection_redraws_with_visible_notice(
+    workspace: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    before = {path: path.read_bytes() for path in workspace.rglob("*") if path.is_file()}
+    recorder = MenuScreenRecorder(["invalid", "b"])
+    recorder.install(monkeypatch)
+    review_menu._menu_export_assignment_reports(workspace, CLASS_ID, ASSIGNMENT_ID)
+    screens = recorder.screens(capsys.readouterr().out)
+    assert len(screens) == 2
+    assert all(screen.output.startswith("Quillan\nAssignment Reports\n") for screen in screens)
+    assert "Invalid selection." not in screens[0].output
+    assert "Invalid selection. Please choose a listed report" in screens[1].output
+    assert len(recorder.prompts) == 2
+    assert {path: path.read_bytes() for path in workspace.rglob("*") if path.is_file()} == before

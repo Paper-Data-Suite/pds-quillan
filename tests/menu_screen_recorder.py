@@ -154,6 +154,33 @@ def workflow_audit_metrics(node_id: str) -> WorkflowAuditMetrics | None:
     )
 
 
+def screen_header_findings(
+    screens: tuple[RecordedScreen, ...],
+) -> dict[str, list[int]]:
+    """Identify clear-delimited gaps without emitting screen text or answers.
+
+    This is a presentation audit, not proof that every unrecorded or
+    helper-mediated transition has a correct title.
+    """
+    findings: dict[str, list[int]] = {
+        "blank_segments": [],
+        "missing_identity_segments": [],
+        "missing_title_segments": [],
+    }
+    for screen in screens:
+        lines = [
+            _ANSI_ESCAPE.sub("", line).strip()
+            for line in screen.output.splitlines()
+        ]
+        if not any(lines):
+            findings["blank_segments"].append(screen.clear_number)
+        elif lines[0] != "Quillan":
+            findings["missing_identity_segments"].append(screen.clear_number)
+        elif len(lines) < 2 or not lines[1]:
+            findings["missing_title_segments"].append(screen.clear_number)
+    return findings
+
+
 def _context_prompt_kind(prompt: str) -> str | None:
     for kind, expected in _CONTEXT_PROMPT_KINDS:
         if prompt == expected:

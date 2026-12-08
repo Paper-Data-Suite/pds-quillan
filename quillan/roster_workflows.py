@@ -803,7 +803,9 @@ def launch_roster_menu() -> int:
             if workflow is None:
                 print(f"Invalid selection. {navigation_hint()}")
             else:
-                clear_screen()
+                # The editor clears and titles its own first screen.
+                if choice != "3":
+                    clear_screen()
                 workflow()
             print()
             pause_for_user()

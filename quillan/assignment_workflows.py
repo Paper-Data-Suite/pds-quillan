@@ -831,7 +831,6 @@ def _confirm_standards_profile_prerequisite(workspace_root: Path) -> bool:
         print_navigation_options,
     )
 
-    _print_assignment_section_header("Create Writing Assignment")
     print("Assignment creation requires an existing PDS Core standards profile.")
     print()
 
@@ -922,6 +921,7 @@ def _prompt_focus_standards(
 
 def prompt_create_assignment() -> int:
     """Prompt for and write one validated writing assignment config."""
+    _print_assignment_section_header("Create Writing Assignment")
     workspace_root = _workspace_root()
     if workspace_root is None:
         return 1
@@ -1350,7 +1350,9 @@ def launch_assignment_menu() -> int:
             elif workflow is None:
                 print(f"Invalid selection. {navigation_hint()}")
             else:
-                clear_screen()
+                # Creation owns its first titled screen, including errors.
+                if choice != "1":
+                    clear_screen()
                 workflow()
             print()
             pause_for_user()
