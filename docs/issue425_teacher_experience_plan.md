@@ -278,3 +278,28 @@ exact persistence references. Preflight and discovery error paths outside
 this change still may report local exception details; no blanket claim of
 sanitized terminal output. Direct CLI, stored schemas and operation semantics
 remain unchanged. Existing #424 prompt allowlist is not expanded.
+
+
+## F1 — Integrated source qualification
+
+The accepted E3 runtime is frozen. Add Home composition regression cases
+for confirmed empty class creation followed by first roster import,
+confirmed/cancelled paginated roster replacement, confirmed enrollment
+addition, and exact-ID enrollment editing with duplicate names. Use the
+actual released Core controller with isolated synthetic roots and configuration.
+Compare existing producer work bytes, untouched roster rows and candidate
+CSV bytes; verify context invalidation on commits and preservation on
+cancelled unchanged review. No new runtime changes or capability toggles.
+
+Run all source tests in the qualified development interpreter, then capture
+the complete marked matrix/contract with the original Slice A baseline.
+Require exactly 32 unique workflow labels, zero recorded blank/untitled/
+missing-identity segments, no increases in measured prompts/screens/pauses/
+transitions or repeated context/configuration interactions, and preserve
+the accepted B improvements. Compare against D2 as well for any E regression.
+Require exact nine Notes prompt boundaries, no raw ANSI sites, Ruff,
+strict mypy, documentation, release compatibility, pip and clean exact
+source. Record skips and inspect their cause; Windows symlink limitations
+do not establish symlink safety on that host. Installed-wheel composition
+and physical TTY qualification are separate F2/F3 gates. No production
+installation, release or merge in F1.
