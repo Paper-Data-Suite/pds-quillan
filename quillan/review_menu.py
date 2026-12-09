@@ -4510,7 +4510,7 @@ def _menu_export_student_feedback(
     print(f"Export type: {_student_feedback_export_choice_label(export_choice)}")
     print("Output files:")
     for export in selected_exports:
-        print(f"- {export['path']}")
+        print(f"- {Path(str(export['path'])).name}")
     overwrite: bool
     existing_exports = [
         export for export in selected_exports if export["file_present"] is True
@@ -4548,7 +4548,7 @@ def _menu_export_student_feedback(
                 student_id,
                 overwrite=overwrite,
             )
-            print_exported_feedback_pdf(exported_pdf)
+            print_exported_feedback_pdf(exported_pdf, include_context=False)
         elif export_choice == "2":
             exported = export_student_feedback(
                 workspace_root,
@@ -4557,7 +4557,7 @@ def _menu_export_student_feedback(
                 student_id,
                 overwrite=overwrite,
             )
-            print_exported_feedback(exported)
+            print_exported_feedback(exported, include_context=False)
         else:
             exported_pdf = export_student_feedback_pdf(
                 workspace_root,
@@ -4567,7 +4567,7 @@ def _menu_export_student_feedback(
                 overwrite=overwrite,
                 include_markdown_companion=True,
             )
-            print_exported_feedback_pdf(exported_pdf)
+            print_exported_feedback_pdf(exported_pdf, include_context=False)
     except (FeedbackExportError, OSError) as error:
         print(f"Error: could not export student feedback: {error}")
         return
@@ -4768,6 +4768,7 @@ def _launch_assignment_review_actions(
         print("2. View submission status")
         print("3. Review scan problems")
         print("4. Export reports")
+        print("Technical Details (local):")
         print("5. View full diagnostic dashboard")
         print("6. Refresh")
         print("7. Review class progress")
@@ -5835,6 +5836,9 @@ def _show_full_assignment_diagnostic_dashboard(
 
     clear_screen()
     print_menu_header("Full Assignment Diagnostic Dashboard")
+    print("Local diagnostics may include student identifiers and workspace paths.")
+    print("Do not share without redaction.")
+    print()
     print_active_context(
         workspace_root,
         dashboard.class_id,

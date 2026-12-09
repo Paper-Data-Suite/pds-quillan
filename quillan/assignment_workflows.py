@@ -531,8 +531,10 @@ def format_assignment_summary(
     assignment: Mapping[str, Any],
     assignment_path: str | Path,
     workspace_root: str | Path | None = None,
+    *,
+    teacher_view: bool = False,
 ) -> str:
-    """Return a concise human-readable assignment summary."""
+    """Render an assignment; retain the original direct CLI summary by default."""
     path = Path(assignment_path)
     if path.is_absolute():
         if workspace_root is None:
@@ -553,9 +555,13 @@ def format_assignment_summary(
     focus_text = ", ".join(focus_standard_ids)
     review_unit = assignment.get("review_unit", {})
     rating_scale = assignment.get("rating_scale", {})
-    lines = [
-        f"Assignment path: {path_text}",
-        f"Schema version: {assignment['schema_version']}",
+    lines = []
+    if not teacher_view:
+        lines.extend([
+            f"Assignment path: {path_text}",
+            f"Schema version: {assignment['schema_version']}",
+        ])
+    lines.extend([
         f"Assignment ID: {assignment['assignment_id']}",
         f"Title: {assignment['title']}",
         f"Class IDs: {class_ids}",
@@ -563,7 +569,7 @@ def format_assignment_summary(
         f"Student prompt: {assignment['student_prompt']}",
         f"Standards profile ID: {assignment['standards_profile_id']}",
         f"Focus standard IDs ({len(focus_standard_ids)}): {focus_text}",
-    ]
+    ])
     if isinstance(review_unit, Mapping):
         lines.append(
             "Review unit: "
@@ -585,9 +591,39 @@ def format_assignment_summary(
                         f"{level.get('value')}: {level.get('label')} - "
                         f"{level.get('description')}"
                     )
-    lines.append(f"Basic requirements: {dict(assignment['basic_requirements'])}")
+    requirements = assignment["basic_requirements"]
     policy = assignment["minimum_requirement_policy"]
-    lines.append(f"Minimum requirement policy: {dict(policy)}")
+    if teacher_view:
+        lines.append("Basic requirements:")
+        labels = {
+            "paragraphs_min": "Minimum paragraphs",
+            "paragraphs_max": "Maximum paragraphs",
+            "word_count_min": "Minimum words",
+            "word_count_max": "Maximum words",
+        }
+        for key, label in labels.items():
+            if key in requirements:
+                lines.append(f"  {label}: {requirements[key]}")
+        if requirements.get("required_elements"):
+            lines.append("  Required elements:")
+            lines.extend(f"    - {element}" for element in requirements["required_elements"])
+        if not any(key in requirements for key in labels) and not requirements.get(
+            "required_elements"
+        ):
+            lines.append("  No standard minimum/maximum or element requirements configured.")
+        allow_return = policy["allow_return_without_full_review"]
+        lines.append(
+            "Return without full review when minimum requirements are unmet: "
+            + ("allowed" if allow_return else "not allowed")
+        )
+        extra = (len(set(requirements) - {*labels, "required_elements"})
+                 + len(set(policy) - {"allow_return_without_full_review"}))
+        if extra:
+            lines.append(f"Additional configuration fields preserved: {extra}")
+            lines.append("Inspect the exact configuration through direct assignment show.")
+    else:
+        lines.append(f"Basic requirements: {dict(requirements)}")
+        lines.append(f"Minimum requirement policy: {dict(policy)}")
     return "\n".join(lines)
 
 
@@ -1050,7 +1086,9 @@ def prompt_create_assignment() -> int:
             f"{selected_preset['title']} ({selected_preset['preset_id']})"
         )
         print()
-    print(format_assignment_summary(assignment, output_paths[0], workspace_root))
+    print(format_assignment_summary(
+        assignment, output_paths[0], workspace_root, teacher_view=True
+    ))
     print()
     class_count = len(class_ids)
     class_word = "class" if class_count == 1 else "classes"
@@ -1274,7 +1312,11 @@ def prompt_view_validate_assignment() -> int:
     clear_screen()
     print_menu_header("Assignment Validation Result")
     print("Assignment config is valid.")
-    print(format_assignment_summary(plan.assignment, plan.path, workspace_root))
+    print(format_assignment_summary(
+        plan.assignment, plan.path, workspace_root, teacher_view=True
+    ))
+    print()
+    print("Technical Details: use quillan assignment show with this class and assignment ID.")
     return 0
 
 

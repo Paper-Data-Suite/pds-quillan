@@ -224,3 +224,34 @@ return nonzero. No change to discovery service, attention provider or
 readiness semantics; no implication that an empty partial inventory is
 complete. Tests cover default suppression, explicit diagnostic access,
 byte preservation, incomplete discovery, and routine workflow density.
+
+
+## E2 — Routine assignment and feedback presentation
+
+Use teacher_view for interactive assignment creation/copy/validation summaries,
+retaining exact class/work/Standards identities, rating levels and prompt text
+needed to review the configuration. Render known requirements as individual
+minimum/maximum/element labels and the return policy as teacher language,
+not dictionary dumps. Extra requirement/policy fields are counted, not silently
+presented as standard requirements; direct assignment show retains the full
+existing summary including schema, canonical path and raw configuration.
+Creation/copy destination and overwrite previews retain exact destinations;
+saved results retain locations. Validation is read-only and points to direct
+technical inspection. No new prompt or mutation.
+
+Student feedback export reuses active context, displays planned filenames,
+retains exact existing paths at overwrite authorization, and gives each
+actual saved output path once on normal non-overwrite success. CLI printers
+default to their prior detailed output; only the menu passes include_context=False.
+The optional full diagnostic dashboard is explicitly grouped as Technical
+Details and warns about local student identifiers and workspace paths.
+
+Operational provider review: existing attention uses aggregated authoritative
+read projections and partial/unavailable notices; readiness is structural,
+not a function of backlog. Preserve action references, entry points, schemas
+and provider semantics unchanged. Existing privacy-minimized local diagnostic
+events remain distinct from the explicitly opened local diagnostic views.
+Qualify attention/readiness and diagnostic instrumentation tests alongside
+assignment, feedback and routine screen regressions. Additional raw recovery
+result/path and exceptional error presentation remains a separate E pass;
+do not claim universal suppression from this bounded change.

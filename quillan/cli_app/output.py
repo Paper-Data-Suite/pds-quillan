@@ -644,25 +644,31 @@ def print_batch_feedback_export_result(result: BatchFeedbackExportResult) -> Non
             print(f"  artifact: {path}")
 
 
-def print_exported_feedback(exported: ExportedFeedback) -> None:
-    """Print a concise student-feedback export summary."""
+def print_exported_feedback(
+    exported: ExportedFeedback, *, include_context: bool = True
+) -> None:
+    """Print export results; a menu may already display exact active context."""
     print("Exported student feedback:")
-    print(f"Class: {exported.class_id}")
-    print(f"Assignment: {exported.assignment_id}")
-    print(f"Student: {exported.student_id}")
+    if include_context:
+        print(f"Class: {exported.class_id}")
+        print(f"Assignment: {exported.assignment_id}")
+        print(f"Student: {exported.student_id}")
     print(f"Included comments: {exported.included_comment_count}")
     print(f"Overall Focus Standard ratings: {exported.score_count}")
     print(f"Overwrote existing: {format_bool(exported.overwrote_existing)}")
     print(f"Feedback file: {exported.feedback_relative_path}")
 
 
-def print_exported_feedback_pdf(exported: ExportedFeedbackPdf) -> None:
-    """Print a concise student-feedback PDF export summary."""
+def print_exported_feedback_pdf(
+    exported: ExportedFeedbackPdf, *, include_context: bool = True
+) -> None:
+    """Print PDF export results without repeating an existing menu context."""
     print("Exported student feedback PDF:")
-    print(f"Class: {exported.class_id}")
-    print(f"Assignment: {exported.assignment_id}")
-    print(f"Student: {exported.student_id}")
-    print(f"Student name: {exported.student_display_name}")
+    if include_context:
+        print(f"Class: {exported.class_id}")
+        print(f"Assignment: {exported.assignment_id}")
+        print(f"Student: {exported.student_id}")
+        print(f"Student name: {exported.student_display_name}")
     print(f"Focus Standard ratings: {exported.included_standard_rating_count}")
     print(f"Included comments: {exported.included_comment_count}")
     print(f"Included observations: {exported.included_observation_count}")

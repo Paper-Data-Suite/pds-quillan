@@ -468,6 +468,14 @@ def test_menu_export_student_feedback_creates_feedback_file(
         result_heading="Exported student feedback:",
         unrelated_previous_text="Current review summary",
     )
+    result_screen = next(
+        screen.output for screen in screens
+        if "Exported student feedback:" in screen.output
+    )
+    assert result_screen.count(f"Class: {CLASS_ID}") == 1
+    assert result_screen.count("Assignment: ") == 1
+    assert result_screen.count("Student: ") == 1
+    assert result_screen.count(feedback_path.relative_to(workspace).as_posix()) == 1
     recorder.print_transcript(screens, label="FEEDBACK EXPORT")
     assert "Exported student feedback:" in output
     assert "Overwrote existing: no" in output

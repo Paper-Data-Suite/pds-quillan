@@ -1181,7 +1181,8 @@ def test_view_validate_assignment_prints_v2_summary_without_rewriting(
     assert workflows.prompt_view_validate_assignment() == 0
     output = capsys.readouterr().out
     assert "Assignment config is valid." in output
-    assert "Schema version: 2" in output
+    assert "Schema version:" not in output
+    assert "Assignment path:" not in output
     assert "Assignment ID: literary_analysis_essay" in output
     assert "Title: Literary Analysis Essay" in output
     assert "Class IDs: english_12_p3" in output
@@ -1190,6 +1191,15 @@ def test_view_validate_assignment_prints_v2_summary_without_rewriting(
     assert "Focus standard IDs (2)" in output
     assert "Review unit: paragraph" in output
     assert "Rating scale: standards_4_level (2 levels)" in output
+    assert "Minimum paragraphs: 4" in output
+    assert "Minimum words: 500" in output
+    assert "Required elements:" in output
+    assert "    - claim" in output
+    assert "    - textual evidence" in output
+    assert "Return without full review when minimum requirements are unmet: allowed" in output
+    assert "Basic requirements: {" not in output
+    assert "Minimum requirement policy: {" not in output
+    assert "Technical Details: use quillan assignment show" in output
     assert "Rubric ID" not in output
     assert "Assignment JSON path" not in prompts
     assert path.read_bytes() == original_bytes
@@ -1356,3 +1366,34 @@ def test_assignment_validation_density_uses_real_workflow(
         unrelated_previous_text="Create writing assignment",
     )
     recorder.print_transcript(screens, label="ASSIGNMENT VALIDATION")
+
+
+def test_teacher_summary_preserves_limits_and_direct_cli_detail(tmp_path: Path) -> None:
+    assignment = _assignment()
+    requirements = {
+        "paragraphs_min": 0,
+        "paragraphs_max": 7,
+        "word_count_min": 100,
+        "word_count_max": 800,
+        "required_elements": ["claim"],
+        "extension": "private synthetic extension",
+    }
+    assignment["basic_requirements"] = requirements
+    assignment["minimum_requirement_policy"] = {
+        "allow_return_without_full_review": False,
+    }
+    path = tmp_path / "assignment.json"
+    technical = workflows.format_assignment_summary(assignment, path, tmp_path)
+    teacher = workflows.format_assignment_summary(
+        assignment, path, tmp_path, teacher_view=True
+    )
+    assert "Assignment path: assignment.json" in technical
+    assert f"Basic requirements: {requirements}" in technical
+    assert "private synthetic extension" not in teacher
+    assert "Additional configuration fields preserved: 1" in teacher
+    assert "Minimum paragraphs: 0" in teacher
+    assert "Maximum paragraphs: 7" in teacher
+    assert "Minimum words: 100" in teacher
+    assert "Maximum words: 800" in teacher
+    assert "minimum requirements are unmet: not allowed" in teacher
+    assert not path.exists()

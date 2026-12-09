@@ -73,7 +73,9 @@ def _prompt_copy_assignment(workspace_root: Path) -> int:
     print(f"Source class: {source_choice.class_id}")
     print(f"Source assignment: {source_choice.assignment_id}")
     print()
-    print(format_assignment_summary(source.assignment, source.path, workspace_root))
+    print(format_assignment_summary(
+        source.assignment, source.path, workspace_root, teacher_view=True
+    ))
     print()
 
     print("Select Copy Target Classes")
@@ -135,7 +137,8 @@ def _prompt_copy_assignment(workspace_root: Path) -> int:
     print()
     print(
         format_assignment_summary(
-            plan.assignment, plan.destinations[0].path, workspace_root
+            plan.assignment, plan.destinations[0].path, workspace_root,
+            teacher_view=True,
         )
     )
     print()
