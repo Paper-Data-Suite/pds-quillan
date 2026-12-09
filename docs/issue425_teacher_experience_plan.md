@@ -255,3 +255,26 @@ Qualify attention/readiness and diagnostic instrumentation tests alongside
 assignment, feedback and routine screen regressions. Additional raw recovery
 result/path and exceptional error presentation remains a separate E pass;
 do not claim universal suppression from this bounded change.
+
+
+## E3 — Core scan review and recovery result boundaries
+
+Core failure detail screens show fixed teacher-language category labels,
+physical source/page, exact known scope and routing/recovery distinction.
+At the existing acknowledgement, T opens local Technical Details with
+raw failure text and path references escaped; the usual Enter journey
+and numbered action choices remain unchanged. Do not expose QR payloads.
+Recovery attention details and completion/error receipts likewise offer
+T at the existing acknowledgement for exact diagnostic IDs or exception
+text, not a new prompt on the routine journey. Verified completion is
+described distinctly for ready-for-review, selection-needed and other
+teacher-action states. Incomplete execution distinguishes a verified
+durable observation from unverified completion and warns that partial
+writes are possible. Refresh/inspect before retrying. Recovery authorization
+retains exact file, physical/logical page, route, target and decision identity.
+Existing discovery reasons are bounded service-generated descriptions.
+Core decision results and explicit overwrite/evidence-opening paths retain
+exact persistence references. Preflight and discovery error paths outside
+this change still may report local exception details; no blanket claim of
+sanitized terminal output. Direct CLI, stored schemas and operation semantics
+remain unchanged. Existing #424 prompt allowlist is not expanded.

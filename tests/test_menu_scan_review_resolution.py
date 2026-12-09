@@ -645,3 +645,27 @@ def test_post_dispatch_empty_incomplete_discovery_does_not_claim_no_problems(
     assert "Skipped malformed records: 1" in output
     assert "There are no unresolved or deferred" not in output
     assert occurrence.path.read_bytes() == before
+
+
+def test_core_review_raw_failure_and_paths_require_explicit_details(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from quillan.scan_review_resolution import discover_scan_review_items
+
+    path = _write_failure(tmp_path)
+    before = path.read_bytes()
+    item = discover_scan_review_items(tmp_path).items[0]
+    item = replace(item, failure_message="Private synthetic failure text")
+    _inputs(monkeypatch, ["t", "", "b"])
+    assert scan_review_menu._prompt_action(item) is None
+    output = capsys.readouterr().out
+    routine, rest = output.split("Quillan\nTechnical Details\n", maxsplit=1)
+    detail, actions = rest.split("Choose Scan Review Action", maxsplit=1)
+    for value in (item.failure_id, item.failure_message, item.failure_metadata_relative_path):
+        assert value not in routine
+        assert value not in actions
+        assert value in detail
+    assert "No QR payload was found." in routine
+    assert path.read_bytes() == before

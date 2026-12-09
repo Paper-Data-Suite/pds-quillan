@@ -7,6 +7,7 @@ Core routing history is never rewritten by recovery.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from quillan.notes_handoff import (
@@ -60,6 +61,36 @@ def _state_label(item: RecoveryInventoryItem) -> str:
     return labels[item.state]
 
 
+def core_problem_label(category: str) -> str:
+    """Fixed, teacher-facing labels; never render an untrusted failure message."""
+    return {
+        "source_missing": "Source file missing",
+        "source_unreadable": "Source file unreadable",
+        "source_type_unsupported": "Unsupported source file type",
+        "source_retention_failed": "Source retention failed",
+        "payload_missing": "No QR payload was found.",
+        "payload_unreadable": "QR payload unreadable",
+        "payload_invalid": "Invalid QR payload",
+        "payload_schema_unsupported": "Unsupported QR format",
+        "payload_too_large": "QR payload too large",
+        "identifier_invalid": "Invalid record identifier",
+        "module_unsupported": "Unsupported application",
+        "module_profile_incompatible": "Incompatible application profile",
+        "class_unknown": "Class not found",
+        "work_unknown": "Assignment not found",
+        "route_unknown": "Registered route not found",
+        "route_inactive": "Registered route inactive",
+        "route_ambiguous": "Multiple possible routes",
+        "route_mismatch": "Teacher routing decision required.",
+        "route_registration_invalid": "Invalid route registration",
+        "target_unknown": "Target not found",
+        "target_incompatible": "Incompatible target",
+        "page_conflict": "Page conflict",
+        "processing_error": "Scan processing failed",
+        "evidence_write_failed": "Evidence could not be saved",
+    }.get(category, "Scan routing problem needs review")
+
+
 def _describe(item: RecoveryInventoryItem) -> str:
     failure = item.failure
     physical = (
@@ -69,7 +100,7 @@ def _describe(item: RecoveryInventoryItem) -> str:
     )
     return (
         f"{failure.source_filename}; {physical}; "
-        f"{failure.failure_category}; {_state_label(item)}"
+        f"{core_problem_label(failure.failure_category)}; {_state_label(item)}"
     )
 
 
@@ -79,15 +110,12 @@ def _show_item_details(item: RecoveryInventoryItem) -> None:
     clear_screen()
     print_menu_header("Scan Recovery Details")
     print(_describe(item))
-    print(f"Failure ID: {item.failure.failure_id}")
     print(f"Core decision: {item.failure.display_status}")
     if item.route_locator is not None:
         print(f"Class: {item.route_locator.class_id}")
         print(f"Assignment: {item.route_locator.work_id}")
     if item.student_id is not None:
         print(f"Student: {item.student_id}; logical page: {item.logical_page}")
-    if item.observation_id is not None:
-        print(f"Evidence ID: {item.observation_id}")
     if item.reason is not None:
         print(item.reason)
     if item.state in {"selection_needed", "teacher_action_needed"}:
@@ -100,7 +128,15 @@ def _show_item_details(item: RecoveryInventoryItem) -> None:
     elif item.state in {"blocked", "ambiguous"}:
         print("Inspect the original failure and evidence; do not repeat recovery blindly.")
     print("No recovery has been attempted.")
-    input("Press Enter to return...")
+    print("T. Technical Details (local diagnostic information)")
+    while input("Press Enter to return...").strip().casefold() == "t":
+        clear_screen()
+        print_menu_header("Technical Details")
+        print("Local diagnostic identifiers; do not share without redaction.")
+        print(f"Failure ID: {item.failure.failure_id}")
+        print(f"Category: {item.failure.failure_category}")
+        if item.observation_id is not None:
+            print(f"Evidence ID: {item.observation_id}")
 
 
 def _show_history(items: tuple[RecoveryInventoryItem, ...]) -> None:
@@ -315,15 +351,32 @@ def _show_execution_failure(error: ScanRecoveryExecutionError) -> None:
 
     clear_screen()
     print_menu_header("Scan Recovery Incomplete")
-    print(f"Failed stage: {error.stage}")
-    print(str(error))
+    stage_label = {
+        "preflight": "Verification before recovery",
+        "dispatch": "Routing retained page",
+        "persistence": "Saving recovered evidence",
+        "assembly": "Submission assembly",
+    }[error.stage]
+    print(f"Failed stage: {stage_label}")
     if error.verified_observation_id is not None:
-        print(f"Verified durable observation: {error.verified_observation_id}")
-        print("Evidence may already be saved; retry after addressing the failure.")
+        print("A durable observation was verified before the failure.")
+        print("Evidence may already be saved; refresh and inspect before retrying.")
     else:
         print("No complete recovered observation was verified by this attempt.")
+        print("Partial writes are possible; refresh and inspect before retrying.")
     print("Core resolution status alone does not establish recovery.")
-    input("Press Enter to return...")
+    print("T. Technical Details (local diagnostic information)")
+    while input("Press Enter to return...").strip().casefold() == "t":
+        clear_screen()
+        print_menu_header("Technical Details")
+        print("Local diagnostics may contain student identifiers and paths.")
+        print("Do not share without redaction.")
+        print(f"Failed stage: {error.stage}")
+        print(json.dumps(str(error), ensure_ascii=True))
+        if error.failure_id is not None:
+            print(f"Failure ID: {error.failure_id}")
+        if error.verified_observation_id is not None:
+            print(f"Verified durable observation: {error.verified_observation_id}")
 
 
 def _show_completion(result: CompletedScanRecovery) -> None:
@@ -331,11 +384,17 @@ def _show_completion(result: CompletedScanRecovery) -> None:
 
     clear_screen()
     print_menu_header("Scan Recovery Result")
-    print(f"Failure ID: {result.failure_id}")
-    print(f"Verified evidence ID: {result.evidence_id}")
-    print(f"Observation: {result.observation_status}")
-    print(f"Submission assembly: {result.submission_status}")
-    print(f"Verified page state: {result.completion_state}")
+    observation = {"created": "New observation saved", "existing": "Existing observation verified"}
+    assembly = {"created": "Submission created", "updated": "Submission updated",
+                "unchanged": "Existing submission verified"}
+    states = {
+        "ready_for_review": "Recovered; ready for review",
+        "selection_needed": "Evidence selection needed",
+        "teacher_action_needed": "Evidence-management action needed",
+    }
+    print(f"Observation: {observation[result.observation_status]}")
+    print(f"Submission assembly: {assembly[result.submission_status]}")
+    print(f"Verified page state: {states[result.completion_state]}")
     if result.completion_state == "ready_for_review":
         print("The recovered page is selected and available in Open Evidence.")
     elif result.completion_state == "selection_needed":
@@ -343,7 +402,16 @@ def _show_completion(result: CompletedScanRecovery) -> None:
     else:
         print("A teacher-controlled page state still requires a separate decision.")
     print("The Core routing resolution history was not changed.")
-    input("Press Enter to return...")
+    print("T. Technical Details (local diagnostic information)")
+    while input("Press Enter to return...").strip().casefold() == "t":
+        clear_screen()
+        print_menu_header("Technical Details")
+        print("Local diagnostic identifiers; do not share without redaction.")
+        print(f"Failure ID: {result.failure_id}")
+        print(f"Verified evidence ID: {result.evidence_id}")
+        print(f"Observation: {result.observation_status}")
+        print(f"Submission assembly: {result.submission_status}")
+        print(f"Verified page state: {result.completion_state}")
 
 
 __all__ = ["launch_scan_recovery_menu"]

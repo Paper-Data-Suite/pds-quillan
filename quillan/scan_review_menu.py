@@ -473,21 +473,31 @@ def _prompt_action(item: QuillanReviewItem) -> str | None:
     from quillan.menu_navigation import NavigationChoice, parse_navigation_choice
 
     clear_screen()
+    from quillan.scan_recovery_menu import core_problem_label
+
     print_menu_header("Scan Review Details")
-    print(f"Category: {item.failure_category}")
-    print(f"What failed: {item.failure_message}")
+    print(f"Problem: {core_problem_label(item.failure_category)}")
     print(f"Source: {item.source_filename}")
     print(f"Page: {_display(item.source_page_number)}")
-    if item.retained_source_path is not None:
-        print(f"Retained source: {item.retained_source_path}")
-    if item.review_copy_path is not None:
-        print(f"Review evidence: {item.review_copy_path}")
-    print(f"Review record: {item.failure_metadata_relative_path}")
     print(f"Class: {_display(item.class_id)}")
     print(f"Assignment: {_display(item.assignment_id)}")
     print(f"Student: {_display(item.student_id)}")
+    print("A Core routing decision does not establish evidence recovery.")
     print()
-    input("Press Enter to choose an action...")
+    print("T. Technical Details (local diagnostic information)")
+    while input("Press Enter to choose an action...").strip().casefold() == "t":
+        clear_screen()
+        print_menu_header("Technical Details")
+        print("Local diagnostics may include student identifiers and paths.")
+        print("Do not share without redaction.")
+        print(f"Failure ID: {item.failure_id}")
+        print(f"Category: {item.failure_category}")
+        print(f"What failed: {json.dumps(item.failure_message, ensure_ascii=True)}")
+        if item.retained_source_path is not None:
+            print(f"Retained source: {json.dumps(item.retained_source_path, ensure_ascii=True)}")
+        if item.review_copy_path is not None:
+            print(f"Review evidence: {json.dumps(item.review_copy_path, ensure_ascii=True)}")
+        print(f"Review record: {item.failure_metadata_relative_path}")
 
     clear_screen()
     print_menu_header("Choose Scan Review Action")
