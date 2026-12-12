@@ -124,7 +124,7 @@ def test_global_scan_review_reaches_post_dispatch_only_work(
     assert "Select Scan Review Assignment" in output
     assert "Class: english12_p3; Assignment: essay_01" in output
     assert "Quillan Post-Dispatch Problems" in output
-    assert "submission_assembly" in output
+    assert "Submission assembly failed" in output
     assert "\nResolve Scan Review Items\n" not in output
 
 
@@ -253,10 +253,10 @@ def test_selecting_unscoped_core_does_not_fabricate_work_identity(
     assert "Assignment:" in detail
     assert "english12_p3" not in detail
     assert "essay_01" not in detail
-    assert screens[-1].output.startswith("\x1b[32mQuillan\x1b[0m\nScan Review")
+    assert screens[-1].output.startswith("Quillan\nScan Review")
 
 
-def test_post_dispatch_list_is_compact_and_detail_discloses_multi_identity(
+def test_post_dispatch_technical_details_explicitly_disclose_multi_identity(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -272,18 +272,27 @@ def test_post_dispatch_list_is_compact_and_detail_discloses_multi_identity(
         page_ids=("pg_" + "a" * 32, "pg_" + "b" * 32),
         observation_ids=("obs_" + "a" * 32, "obs_" + "b" * 32),
     )
-    _inputs(monkeypatch, ["1", "", "b", "b"])
+    before = occurrence.path.read_bytes()
+    _inputs(monkeypatch, ["1", "t", "", "b", "b"])
 
     scan_review_menu._launch_post_dispatch_review_menu(
         tmp_path, "english12_p3", "essay_01"
     )
 
     output = capsys.readouterr().out
-    compact, detail = output.split("Post-Dispatch Problem Details", maxsplit=1)
-    assert occurrence.occurrence.issuance_ids[0] not in compact
+    compact, rest = output.split("Quillan\nTechnical Details\n", maxsplit=1)
+    detail, actions = rest.split("Choose Post-Dispatch Action", maxsplit=1)
+    for value in (occurrence.occurrence.issuance_ids[0],
+                  occurrence.occurrence.issuance_ids[1],
+                  occurrence.occurrence.failure_id,
+                  occurrence.relative_path,
+                  occurrence.occurrence.failure_message):
+        assert value not in compact
+        assert value not in actions
+        assert value in detail
     assert "Issuance IDs: " in detail
-    assert occurrence.occurrence.issuance_ids[0] in detail
-    assert occurrence.occurrence.issuance_ids[1] in detail
+    assert "Do not post or share" in detail
+    assert occurrence.path.read_bytes() == before
 
 
 @pytest.mark.menu_density_workflow("post-dispatch review")
@@ -306,11 +315,15 @@ def test_post_dispatch_density_recorder_captures_focused_segments_and_redraw(
     assert "Quillan Post-Dispatch Problems" in listing.output
     assert occurrence.occurrence.failure_message not in listing.output
     assert "Post-Dispatch Problem Details" in detail.output
-    assert occurrence.occurrence.failure_message in detail.output
+    assert "Submission assembly failed" in detail.output
+    assert "T. Technical Details" in detail.output
     assert "Quillan Post-Dispatch Problems" not in detail.output
     assert "Choose Post-Dispatch Action" in actions.output
-    assert occurrence.occurrence.failure_id in actions.output
-    assert occurrence.occurrence.failure_message not in actions.output
+    assert "Submission assembly failed" in actions.output
+    for screen in screens:
+        assert occurrence.occurrence.failure_id not in screen.output
+        assert occurrence.occurrence.failure_message not in screen.output
+        assert occurrence.relative_path not in screen.output
     assert "Quillan Post-Dispatch Problems" in redrawn_listing.output
     assert [prompt.prompt for prompt in recorder.prompts] == [
         "Select a post-dispatch problem: ",
@@ -321,11 +334,11 @@ def test_post_dispatch_density_recorder_captures_focused_segments_and_redraw(
     assert_focused_child_screen(
         screens,
         heading="Post-Dispatch Problem Details",
-        required_text=occurrence.occurrence.failure_id,
+        required_text="Submission assembly failed",
         forbidden_parent_text="Select a post-dispatch problem:",
         parent_heading="Quillan Post-Dispatch Problems",
         result_heading="Choose Post-Dispatch Action",
-        unrelated_previous_text="1. submission_assembly",
+        unrelated_previous_text="1. Submission assembly failed",
     )
     for screen in screens:
         print(f"--- CLEAR EVENT {screen.clear_number} ---")
@@ -489,8 +502,8 @@ def test_successful_retry_density_uses_real_workflow(
     assert_focused_child_screen(
         screens,
         heading="Post-Dispatch Problem Details",
-        required_text=occurrence.occurrence.failure_id,
-        forbidden_parent_text="1. submission_assembly",
+        required_text="Submission assembly failed",
+        forbidden_parent_text="1. Submission assembly failed",
         parent_heading="Quillan Post-Dispatch Problems",
         result_heading="Retry Resolution Result",
         unrelated_previous_text="Select a post-dispatch problem:",
@@ -610,3 +623,49 @@ def test_contextual_open_menu_uses_only_selected_occurrence_path(
     assert discover_post_dispatch_review_items(
         tmp_path, occurrence.work_ref
     ).items
+
+
+def test_post_dispatch_empty_incomplete_discovery_does_not_claim_no_problems(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    occurrence = _post_dispatch_occurrence(tmp_path)
+    occurrence.path.write_text("{malformed", encoding="utf-8")
+    before = occurrence.path.read_bytes()
+    _inputs(monkeypatch, [""])
+
+    result = scan_review_menu._launch_post_dispatch_review_menu(
+        tmp_path, "english12_p3", "essay_01"
+    )
+
+    assert result == 1
+    output = capsys.readouterr().out
+    assert "Discovery incomplete; additional problems may exist." in output
+    assert "Skipped malformed records: 1" in output
+    assert "There are no unresolved or deferred" not in output
+    assert occurrence.path.read_bytes() == before
+
+
+def test_core_review_raw_failure_and_paths_require_explicit_details(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from quillan.scan_review_resolution import discover_scan_review_items
+
+    path = _write_failure(tmp_path)
+    before = path.read_bytes()
+    item = discover_scan_review_items(tmp_path).items[0]
+    item = replace(item, failure_message="Private synthetic failure text")
+    _inputs(monkeypatch, ["t", "", "b"])
+    assert scan_review_menu._prompt_action(item) is None
+    output = capsys.readouterr().out
+    routine, rest = output.split("Quillan\nTechnical Details\n", maxsplit=1)
+    detail, actions = rest.split("Choose Scan Review Action", maxsplit=1)
+    for value in (item.failure_id, item.failure_message, item.failure_metadata_relative_path):
+        assert value not in routine
+        assert value not in actions
+        assert value in detail
+    assert "No QR payload was found." in routine
+    assert path.read_bytes() == before

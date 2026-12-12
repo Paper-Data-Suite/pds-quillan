@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from enum import Enum
 
+from pds_core import menu_navigation as core_navigation
+
 
 class NavigationChoice(Enum):
     """A recognized controlled-prompt navigation command."""
@@ -31,22 +33,19 @@ def parse_navigation_choice(
     allow_all: bool = False,
 ) -> NavigationChoice | None:
     """Parse a letter command from a controlled prompt and raise global signals."""
-    normalized = value.strip().casefold()
-    choice = {
-        "b": NavigationChoice.BACK,
-        "m": NavigationChoice.MAIN_MENU,
-        "q": NavigationChoice.QUIT,
-        "a": NavigationChoice.ALL,
-    }.get(normalized)
-    if choice is NavigationChoice.BACK and allow_back:
-        return choice
-    if choice is NavigationChoice.MAIN_MENU and allow_main_menu:
-        raise ReturnToMainMenu
-    if choice is NavigationChoice.QUIT and allow_quit:
-        raise QuitQuillan
-    if choice is NavigationChoice.ALL and allow_all:
-        return choice
-    return None
+    try:
+        choice = core_navigation.parse_navigation_choice(
+            value,
+            allow_back=allow_back,
+            allow_main_menu=allow_main_menu,
+            allow_quit=allow_quit,
+            allow_all=allow_all,
+        )
+    except core_navigation.ReturnToMainMenu:
+        raise ReturnToMainMenu from None
+    except core_navigation.QuitPDS:
+        raise QuitQuillan from None
+    return None if choice is None else NavigationChoice(choice.value)
 
 
 def print_navigation_options(
@@ -57,17 +56,11 @@ def print_navigation_options(
     all_items: bool = False,
 ) -> None:
     """Print the standard commands supported by a controlled prompt."""
-    if all_items:
-        print("A. All")
-    if back:
-        print("B. Back")
-    if main_menu:
-        print("M. Main Menu")
-    if quit:
-        print("Q. Quit")
+    core_navigation.print_navigation_options(
+        back=back, main_menu=main_menu, quit=quit, all_items=all_items
+    )
 
 
 def navigation_hint(*, all_items: bool = False) -> str:
     """Return a concise invalid-selection hint for the standard commands."""
-    commands = "A, B, M, or Q" if all_items else "B, M, or Q"
-    return f"Please choose a listed option, {commands}."
+    return core_navigation.navigation_hint(all_items=all_items)

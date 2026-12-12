@@ -53,7 +53,7 @@ def test_unresolved_scan_requires_confirmation_then_recovers_exact_page(
     result = capsys.readouterr().out
     assert "Original physical page: 1 of 1" in result
     assert "Core 'resolved' means a routing decision" in result
-    assert "ready_for_review" in result
+    assert "Verified page state: Recovered; ready for review" in result
     assert "available in Open Evidence" in result
     assert prompts.count("Recover this exact retained page? [y/N]: ") == 1
     assert len(tuple(root.rglob("obs_*.json"))) == 1
@@ -97,7 +97,7 @@ def test_historical_resolved_route_is_exposed_and_replayed_without_new_decision(
     output = capsys.readouterr().out
     assert "Recorded route; evidence missing" in output
     assert f"Recorded decision: {resolution.resolution_id}" in output
-    assert "ready_for_review" in output
+    assert "Verified page state: Recovered; ready for review" in output
     assert "Use this registered route? [y/N]: " not in prompts
     assert resolution.resolution_metadata_path.read_bytes() == before
     assert len(tuple(resolution.resolution_metadata_path.parent.glob("*.json"))) == 1
@@ -155,7 +155,7 @@ def test_result_distinguishes_selection_needed_without_reselecting(
     _inputs(monkeypatch, ["1", "1", "y", "y", "", "b"])
     assert recovery_menu.launch_scan_recovery_menu(root) == 0
     output = capsys.readouterr().out
-    assert "selection_needed" in output
+    assert "Verified page state: Evidence selection needed" in output
     manifest_path = next(root.rglob("submission.json"))
     page = load_submission_manifest(manifest_path)["pages"][0]
     assert page["selected_evidence_id"] == previous
@@ -228,7 +228,9 @@ def test_failure_at_assembly_reports_stage_instead_of_success(
     assert recovery_menu.launch_scan_recovery_menu(root) == 0
     output = capsys.readouterr().out
     assert "Scan Recovery Incomplete" in output
-    assert "Failed stage: assembly" in output
+    assert "Failed stage: Submission assembly" in output
+    assert "assembly interrupted" not in output
+    assert "Partial writes are possible" in output
     assert "No complete recovered observation was verified" in output
     assert "available in Open Evidence" not in output
 
@@ -271,3 +273,23 @@ def test_post_dispatch_only_menu_also_reaches_core_recovery(
     assert "Quillan Post-Dispatch Problems" in output
     assert "R. Recover retained Core scan pages" in output
     assert "Recover Retained Scan Pages" in output
+
+
+def test_execution_failure_raw_payload_requires_explicit_details(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from quillan.scan_recovery_completion import ScanRecoveryExecutionError
+
+    private = "synthetic private payload"
+    error = ScanRecoveryExecutionError(
+        "persistence", FAILURE_ID, RuntimeError(private + "\x1b[31m")
+    )
+    _inputs(monkeypatch, ["t", ""])
+    recovery_menu._show_execution_failure(error)
+    output = capsys.readouterr().out
+    routine, detail = output.split("Quillan\nTechnical Details\n", maxsplit=1)
+    assert private not in routine and FAILURE_ID not in routine
+    assert private in detail and FAILURE_ID in detail
+    assert "\x1b" not in detail
+    assert "Do not share without redaction" in detail

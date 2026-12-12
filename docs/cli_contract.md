@@ -199,9 +199,9 @@ development. It records:
   CLI.
 
 The CLI includes a developer-oriented, scriptable command layer and a
-teacher-facing terminal menu. The menu now covers assignment management, roster
-management, printable response pages, QR-aware scan intake, review navigation,
-retained review-entry actions, guided export actions, workspace settings, help,
+teacher-facing terminal menu. The menu covers assignment management, shared Core Workspace & Classroom
+Management, printable response pages, QR-aware scan intake, review navigation,
+retained review-entry actions, guided export actions, Notes & Tasks, help,
 and exit.
 
 As of the v0.8.6 standards-based review redesign gate, legacy generic
@@ -1081,9 +1081,9 @@ The top-level menu provides:
 ```text
 1. Assignment Management
 2. Review Student Work
-3. Roster Management
-4. Workspace Settings
+3. Workspace & Classroom Management (interactive only)
 5. Help
+6. Notes & Tasks (:notes) (interactive only)
 Q. Quit
 ```
 
@@ -1165,34 +1165,14 @@ not rewrite the file. It does not accept an arbitrary assignment JSON path.
 These workflows do not add assignment editing, deletion, import, scoring,
 feedback, generic tagging, reports, scan routing, OCR, or AI.
 
-#### Roster Management
+#### Shared classroom roster administration
 
-Roster Management provides:
-
-```text
-1. Create class roster
-2. View class roster
-3. Edit class roster
-4. Validate class roster
-5. Back
-```
-
-These menu-only workflows use shared `pds-core` class and roster APIs.
-Canonical rosters are stored at:
-
-```text
-<workspace_root>/classes/<class_id>/roster.csv
-```
-
-Student IDs remain strings, including leading zeros, and existing optional
-columns remain in their original order. Viewing and validation are read-only.
-
-Editing stages shared immutable roster mutations in memory. Add, edit, and
-active-roster removal do not write immediately. Saving requires typing `SAVE`;
-canceling staged changes requires typing `DISCARD`.
-
-Active-roster removal never deletes assignments, submissions, printable PDFs,
-scans, reports, tags, scores, feedback, or historical evidence.
+Home option 3 delegates interactive classroom administration to Core 0.6.7.
+Core owns guarded roster import and reviewed individual enrollment changes.
+Existing Quillan direct roster commands remain supported. Canonical rosters
+remain at `<workspace_root>/classes/<class_id>/roster.csv`; leading zeros
+and optional columns remain intact. Removing active enrollment does not
+delete assignments, submissions, scans, reviews, exports or historical evidence.
 
 #### Printable Response Pages
 
@@ -1456,39 +1436,19 @@ routed files, and do not modify review notes, tags, comments, scores, feedback
 exports, rosters, assignments, review materials, pds-core standards, or
 pds-core routes.
 
-#### Workspace Settings
+#### Workspace & Classroom Management
 
-Workspace Settings provides:
-
-```text
-1. Show current workspace
-2. Set workspace folder
-3. Validate/create current workspace
-4. Reset saved workspace preference
-5. Back
-```
-
-Showing the workspace calls the same status behavior as:
-
-```powershell
-quillan workspace show
-```
-
-and remains read-only.
-
-Setting prompts for a folder; blank input cancels without changing the saved
-preference. Nonblank input validates/creates the folder and saves it through
-shared `pds-core` configuration.
-
-Validate/create operates on the currently resolved root.
-
-Reset clears only the saved preference and then reports the current resolved
-root.
-
-The menu warns that setting does not migrate files, resetting does not delete
-files, and `PDS_WORKSPACE_ROOT` still takes precedence.
-
-The workspace submenu does not include school-year settings.
+Home option 3 invokes the released Core shared menu only in a qualified
+interactive session; option 4 gives migration guidance without invoking the
+retired Home route. Core handles saved workspace preferences, school-year
+administration, class creation, roster inspection/import/guarded edits and
+Standards membership. Confirmed changes return to Quillan Home with a
+durability notice and fresh context. Unverified or changed selections are
+cleared. The existing direct Quillan `workspace show`, `set`, `validate`
+and `reset` operations remain unchanged; use direct CLI for scripted work.
+Environment overrides still take precedence; changing a preference does not
+move or delete existing workspace files. Core's school-year rollover limits
+remain in effect.
 
 #### Help, Exit, and Shared Menu Behavior
 

@@ -855,7 +855,18 @@ def _print_compact_review_student_navigation(
     if navigation.current.category == "attention_required":
         print(f"Attention: {navigation.current.reason_code}")
     for warning in navigation.current.warnings:
-        print(f"Warning: {warning}")
+        print(f"Warning: {_teacher_review_warning(warning)}")
+
+
+def _teacher_review_warning(code: str) -> str:
+    """Translate known routine workflow codes without concealing unknown ones."""
+    return {
+        "missing_review": "No review record exists yet.",
+        "workflow_state_ahead_of_minimum_requirements": (
+            "Review progress is ahead of the recorded minimum requirements. "
+            "Review minimum requirements before continuing."
+        ),
+    }.get(code, code)
 
 
 def _print_compact_review_actions(
@@ -1913,8 +1924,7 @@ def _print_review_summary(
         if display_name == student_id
         else f"{display_name} ({student_id})"
     )
-    print(f"Class: {class_id}")
-    print(f"Assignment: {assignment_id}")
+    # The selected-review root already renders the exact active context.
     print(f"Student: {student_label}")
     print(f"Submission: {submission['status']}")
     print(f"Routed evidence files: {routed['file_count']}")
@@ -3118,7 +3128,7 @@ def _print_overall_rating_status(
     print(f"Ratings recorded: {len(rated)}")
     print(f"Missing ratings: {max(len(focus_standard_ids) - len(rated), 0)}")
     status = review_progress_status(record)
-    print(f"Current review state: {status.review_state}")
+    print(f"Current review state: {status.review_state_label}")
     if status.is_returned_without_full_review:
         print(f"Observations: {status.observations_status_label}")
         print(f"Ratings: {status.ratings_status_label}")
@@ -4456,7 +4466,7 @@ def _menu_export_student_feedback(
     )
     if record is not None:
         status = review_progress_status(record)
-        print(f"Current review state: {status.review_state}")
+        print(f"Current review state: {status.review_state_label}")
         if status.is_returned_without_full_review:
             print("This will export returned-work feedback.")
         elif not status.feedback_composed:
@@ -4500,7 +4510,7 @@ def _menu_export_student_feedback(
     print(f"Export type: {_student_feedback_export_choice_label(export_choice)}")
     print("Output files:")
     for export in selected_exports:
-        print(f"- {export['path']}")
+        print(f"- {Path(str(export['path'])).name}")
     overwrite: bool
     existing_exports = [
         export for export in selected_exports if export["file_present"] is True
@@ -4538,7 +4548,7 @@ def _menu_export_student_feedback(
                 student_id,
                 overwrite=overwrite,
             )
-            print_exported_feedback_pdf(exported_pdf)
+            print_exported_feedback_pdf(exported_pdf, include_context=False)
         elif export_choice == "2":
             exported = export_student_feedback(
                 workspace_root,
@@ -4547,7 +4557,7 @@ def _menu_export_student_feedback(
                 student_id,
                 overwrite=overwrite,
             )
-            print_exported_feedback(exported)
+            print_exported_feedback(exported, include_context=False)
         else:
             exported_pdf = export_student_feedback_pdf(
                 workspace_root,
@@ -4557,7 +4567,7 @@ def _menu_export_student_feedback(
                 overwrite=overwrite,
                 include_markdown_companion=True,
             )
-            print_exported_feedback_pdf(exported_pdf)
+            print_exported_feedback_pdf(exported_pdf, include_context=False)
     except (FeedbackExportError, OSError) as error:
         print(f"Error: could not export student feedback: {error}")
         return
@@ -4758,6 +4768,7 @@ def _launch_assignment_review_actions(
         print("2. View submission status")
         print("3. Review scan problems")
         print("4. Export reports")
+        print("Technical Details (local):")
         print("5. View full diagnostic dashboard")
         print("6. Refresh")
         print("7. Review class progress")
@@ -5825,6 +5836,9 @@ def _show_full_assignment_diagnostic_dashboard(
 
     clear_screen()
     print_menu_header("Full Assignment Diagnostic Dashboard")
+    print("Local diagnostics may include student identifiers and workspace paths.")
+    print("Do not share without redaction.")
+    print()
     print_active_context(
         workspace_root,
         dashboard.class_id,
@@ -5905,8 +5919,7 @@ def _print_compact_assignment_dashboard(
         pages.get(state, 0)
         for state in ("missing", "duplicate", "needs_rescan", "present_unselected")
     )
-    print(f"Class: {dashboard.class_id}")
-    print(f"Assignment: {dashboard.assignment_title} ({dashboard.assignment_id})")
+    # The assignment dashboard's caller already displays the active context.
     if completion is None:
         print(f"Students discovered: {len(dashboard.students)}")
         print("Review completion: unavailable")
@@ -5935,10 +5948,15 @@ def _menu_export_assignment_reports(
     from quillan.menu import clear_screen, print_menu_header
     from quillan.menu_navigation import NavigationChoice, parse_navigation_choice
 
+    invalid_selection = False
     while True:
         clear_screen()
         print_menu_header("Assignment Reports")
         print_active_context(workspace_root, class_id, assignment_id)
+        if invalid_selection:
+            print("Invalid selection. Please choose a listed report or B, M, or Q.")
+            print()
+            invalid_selection = False
         print("1. Generate reporting packet")
         print("2. Comprehensive Class Summary")
         print("3. Focus Standard Summary")
@@ -5950,6 +5968,9 @@ def _menu_export_assignment_reports(
         choice = input("Select report: ").strip()
         if choice == "" or parse_navigation_choice(choice) is NavigationChoice.BACK:
             return
+        if choice not in {"1", "2", "3", "4", "5", "6"}:
+            invalid_selection = True
+            continue
         clear_screen()
         if choice == "1":
             print_menu_header("Generate Reporting Packet")
@@ -5981,7 +6002,5 @@ def _menu_export_assignment_reports(
             _menu_export_assignment_results_manifest(
                 workspace_root, class_id, assignment_id
             )
-        else:
-            continue
         print()
         input("Press Enter to return to reports...")

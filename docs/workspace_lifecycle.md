@@ -32,8 +32,8 @@ development, and the location where the Quillan package is installed. None of
 those code or environment locations should be treated as the workspace root.
 
 Quillan uses shared `pds-core` APIs to show, set, validate/create, and reset the
-Paper Data Suite workspace root through its Workspace Settings menu and
-matching direct commands. It does not maintain Quillan-specific workspace
+Paper Data Suite workspace root through existing direct commands. Home option
+3 delegates interactive workspace and classroom administration to Core. It does not maintain Quillan-specific workspace
 configuration. Setting a root does not migrate existing files, and resetting
 the saved preference does not delete workspace files. `PDS_WORKSPACE_ROOT`
 continues to take precedence over the saved preference when set.
@@ -91,11 +91,12 @@ not need to exist until a workflow has a reason to create it.
 ### `roster.csv`
 
 The canonical active class roster uses the shared `pds-core` roster contract.
-Quillan's Roster Management menu can create, view, edit, and validate this
-file. Required columns are `class_id`, `student_id`, `last_name`,
-`first_name`, and `period`; optional columns are preserved. Leading-zero
-student IDs remain strings. Menu edits are staged until explicit `SAVE`, and
-discarded edits are not written.
+Core's shared Workspace & Classroom Management menu owns roster browsing,
+import and guarded individual enrollment changes. Existing direct Quillan
+roster commands remain available. Required columns are `class_id`, `student_id`,
+`last_name`, `first_name`, and `period`; optional columns are preserved.
+Leading-zero student IDs remain strings. Core requires reviewed confirmation
+before a write; cancelling a proposal does not commit it.
 
 Removing a student from this active roster does not delete or modify
 assignments, submissions, printable PDFs, scans, review records, reports,

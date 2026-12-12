@@ -317,7 +317,7 @@ def test_assignment_review_actions_menu_includes_export_choices(
         heading="Assignment Review Actions",
         required_text=(
             f"Class: {CLASS_ID}",
-            f"Assignment: Synthetic Essay ({ASSIGNMENT_ID})",
+            f"Assignment: {ASSIGNMENT_ID} - Synthetic Essay",
         ),
         forbidden_parent_text="2. Scan Intake / Route Paper Responses",
         parent_heading="Review Student Work",
@@ -389,7 +389,7 @@ def test_assignment_assembly_action_clears_and_prints_focused_header(
 
     output = capsys.readouterr().out
     assert output.startswith("<clear>\n")
-    assert "Quillan\x1b[0m\nAssemble Routed Submissions" in output
+    assert "Quillan\nAssemble Routed Submissions" in output
     assert f"Class: {CLASS_ID}" in output
     assert f"Assignment: {ASSIGNMENT_ID}" in output
     assert "Unchanged manifests: 0" in output
@@ -468,6 +468,14 @@ def test_menu_export_student_feedback_creates_feedback_file(
         result_heading="Exported student feedback:",
         unrelated_previous_text="Current review summary",
     )
+    result_screen = next(
+        screen.output for screen in screens
+        if "Exported student feedback:" in screen.output
+    )
+    assert result_screen.count(f"Class: {CLASS_ID}") == 1
+    assert result_screen.count("Assignment: ") == 1
+    assert result_screen.count("Student: ") == 1
+    assert result_screen.count(feedback_path.relative_to(workspace).as_posix()) == 1
     recorder.print_transcript(screens, label="FEEDBACK EXPORT")
     assert "Exported student feedback:" in output
     assert "Overwrote existing: no" in output
@@ -945,3 +953,42 @@ def test_menu_export_standards_summary_invalid_overwrite_cancels_without_writing
     output = capsys.readouterr().out
     assert "Export canceled. Please enter y or n." in output
     assert not summary_path.exists()
+
+
+def test_invalid_report_selection_redraws_with_visible_notice(
+    workspace: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    before = {path: path.read_bytes() for path in workspace.rglob("*") if path.is_file()}
+    recorder = MenuScreenRecorder(["invalid", "b"])
+    recorder.install(monkeypatch)
+    review_menu._menu_export_assignment_reports(workspace, CLASS_ID, ASSIGNMENT_ID)
+    screens = recorder.screens(capsys.readouterr().out)
+    assert len(screens) == 2
+    assert all(screen.output.startswith("Quillan\nAssignment Reports\n") for screen in screens)
+    assert "Invalid selection." not in screens[0].output
+    assert "Invalid selection. Please choose a listed report" in screens[1].output
+    assert len(recorder.prompts) == 2
+    assert {path: path.read_bytes() for path in workspace.rglob("*") if path.is_file()} == before
+
+
+def test_assignment_dashboard_renders_context_once(
+    workspace: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    recorder = MenuScreenRecorder(
+        _enter_assignment_review_actions() + _exit_assignment_review_actions_to_main()
+    )
+    recorder.install(monkeypatch)
+    assert main(["menu"]) == 0
+    screens = recorder.screens(capsys.readouterr().out)
+    roots = [screen.output for screen in screens
+             if screen.output.startswith("Quillan\nAssignment Review Actions\n")]
+    assert roots
+    for root in roots:
+        assert root.count(f"Class: {CLASS_ID}") == 1
+        assert root.count("Assignment: ") == 1
+        assert "Students: " in root
+        assert "Outstanding scan-recovery attention:" in root

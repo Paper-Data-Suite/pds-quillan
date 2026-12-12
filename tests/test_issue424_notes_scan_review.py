@@ -133,7 +133,7 @@ def test_recovery_can_continue_after_notes_with_fresh_explicit_confirmation(
     assert _launch("scoped_recovery", root, locator) == 0
     output = capsys.readouterr().out
     assert "Notes changes saved." in output
-    assert "ready_for_review" in output
+    assert "Verified page state: Recovered; ready for review" in output
     assert "Pages needing recovery: 0" in output
     assert len(list_notes(root)) == 1
     assert len(tuple(root.rglob("submission.json"))) == 1
@@ -232,7 +232,7 @@ def test_combined_list_reloads_new_post_dispatch_occurrence(
     _inputs(monkeypatch, [":notes", "b"])
     assert _launch("combined", root, locator) == 0
     output = capsys.readouterr().out
-    assert output.count("Post-dispatch: submission_assembly") == 1
+    assert output.count("Post-dispatch: Submission assembly failed; Student Synthetic (00107)") == 1
     assert "No Notes changes reported." in output
     assert not list_notes(root)
 

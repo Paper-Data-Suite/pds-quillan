@@ -10,7 +10,12 @@ import os
 
 import pytest
 
-from tests.menu_screen_recorder import recorder_events, workflow_audit_metrics
+from tests.menu_screen_recorder import (
+    recorded_workflow,
+    recorder_events,
+    screen_header_findings,
+    workflow_audit_metrics,
+)
 from tests.test_menu_density_matrix import (
     MENU_DENSITY_ACCEPTANCE_MATRIX,
     REQUIRED_MENU_DENSITY_WORKFLOWS,
@@ -46,6 +51,7 @@ def test_menu_density_matrix_collected_and_executed_exactly_once(
         {"instantiated", "installed", "screens", "asserted"}
     )
     audit_rows: list[dict[str, object]] = []
+    header_rows: list[dict[str, object]] = []
     for label, node_id in MENU_DENSITY_ACCEPTANCE_MATRIX.items():
         item = collected[node_id]
         marker = item.get_closest_marker("menu_density_workflow")
@@ -61,9 +67,19 @@ def test_menu_density_matrix_collected_and_executed_exactly_once(
         metrics = workflow_audit_metrics(node_id)
         assert metrics is not None
         audit_rows.append({"label": label, **asdict(metrics)})
+        workflow = recorded_workflow(node_id)
+        assert workflow is not None
+        header_rows.append({
+            "label": label, "screen_count": len(workflow.screens),
+            **screen_header_findings(workflow.screens),
+        })
 
     if os.environ.get("QUILLAN_TEACHER_WORKFLOW_AUDIT") == "1":
         print("=== QUILLAN TEACHER WORKFLOW AUDIT METRICS BEGIN ===")
         for row in audit_rows:
             print(json.dumps(row, sort_keys=True))
         print("=== QUILLAN TEACHER WORKFLOW AUDIT METRICS END ===")
+        print("=== QUILLAN SCREEN HEADER AUDIT BEGIN ===")
+        for row in header_rows:
+            print(json.dumps(row, sort_keys=True))
+        print("=== QUILLAN SCREEN HEADER AUDIT END ===")
