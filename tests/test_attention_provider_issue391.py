@@ -578,3 +578,106 @@ def test_attention_query_does_not_create_local_diagnostic_events(
     report = attention.evaluate_quillan_attention(request)
     assert report.evaluation == "evaluated"
     assert not (tmp_path / "shared" / "quillan" / "diagnostics").exists()
+
+
+
+def test_attention_shares_only_invocation_local_complete_snapshots(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from quillan.scan_recovery_inventory import RecoveryInventory
+
+    entry = DiscoveredAssignment(
+        assignment_id="assignment_a", path=tmp_path / "assignment.json",
+        assignment={}, error=None,
+    )
+    snapshots: list[RecoveryInventory] = []
+    completion_snapshots: list[object] = []
+    share_snapshots: list[object] = []
+    view = _completion_view()
+
+    def scan(_root: Path) -> RecoveryInventory:
+        result = RecoveryInventory((), (), 0, True)
+        snapshots.append(result)
+        return result
+
+    def completion(
+        _root: Path, _class_id: str, _assignment_id: str,
+        *, _scan_inventory: tuple[Path, RecoveryInventory],
+    ) -> ClassReviewCompletionView:
+        completion_snapshots.append(_scan_inventory)
+        return view
+
+    def share(
+        _root: Path, _class_id: str, _assignment_id: str,
+        *, _completion_view: tuple[Path, ClassReviewCompletionView],
+    ) -> ShareResultsStatus:
+        share_snapshots.append(_completion_view)
+        return _share_status()
+
+    monkeypatch.setattr(attention, "_class_ids", lambda *_: ("class_a",))
+    monkeypatch.setattr(attention, "_assignment_entries", lambda *_: (entry,))
+    monkeypatch.setattr(attention, "discover_scan_recovery_inventory", scan)
+    monkeypatch.setattr(
+        attention, "discover_post_dispatch_review_items",
+        lambda *_: SimpleNamespace(items=(), warnings=()),
+    )
+    monkeypatch.setattr(attention, "build_class_review_completion_view", completion)
+    monkeypatch.setattr(attention, "build_share_results_status", share)
+    request = ModuleOperationsRequest(workspace_root=tmp_path)
+    first = attention.evaluate_quillan_attention(request)
+    second = attention.evaluate_quillan_attention(request)
+
+    assert first == second
+    assert not first.notices
+    assert len(snapshots) == 4  # opening and closing per evaluation
+    assert completion_snapshots[0] == (tmp_path, snapshots[0])
+    assert completion_snapshots[1] == (tmp_path, snapshots[2])
+    assert snapshots[0] is not snapshots[2]
+    assert share_snapshots == [(tmp_path, view), (tmp_path, view)]
+
+
+@pytest.mark.parametrize("closing_changes", [False, True])
+def test_attention_snapshot_incomplete_or_changed_is_partial(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, closing_changes: bool
+) -> None:
+    from quillan.scan_recovery_inventory import RecoveryInventory
+
+    entry = DiscoveredAssignment(
+        assignment_id="assignment_a", path=tmp_path / "assignment.json",
+        assignment={}, error=None,
+    )
+    complete = RecoveryInventory((), (), 0, True)
+    incomplete = RecoveryInventory((), ("synthetic warning",), 0, False)
+    snapshots = iter((complete, incomplete) if closing_changes else (incomplete,))
+    completion_calls: list[dict[str, object]] = []
+    share_calls: list[dict[str, object]] = []
+
+    def completion(*_args: object, **kwargs: object) -> ClassReviewCompletionView:
+        completion_calls.append(kwargs)
+        return _completion_view()
+
+    def share(*_args: object, **kwargs: object) -> ShareResultsStatus:
+        share_calls.append(kwargs)
+        return _share_status()
+
+    monkeypatch.setattr(attention, "_class_ids", lambda *_: ("class_a",))
+    monkeypatch.setattr(attention, "_assignment_entries", lambda *_: (entry,))
+    monkeypatch.setattr(
+        attention, "discover_scan_recovery_inventory", lambda *_: next(snapshots)
+    )
+    monkeypatch.setattr(
+        attention, "discover_post_dispatch_review_items",
+        lambda *_: SimpleNamespace(items=(), warnings=()),
+    )
+    monkeypatch.setattr(attention, "build_class_review_completion_view", completion)
+    monkeypatch.setattr(attention, "build_share_results_status", share)
+    report = attention.evaluate_quillan_attention(
+        ModuleOperationsRequest(workspace_root=tmp_path)
+    )
+
+    assert tuple(notice.code for notice in report.notices) == (
+        "quillan_attention_partial",
+    )
+    assert len(completion_calls) == len(share_calls) == 1
+    assert ("_scan_inventory" in completion_calls[0]) is closing_changes
+    assert ("_completion_view" in share_calls[0]) is closing_changes

@@ -14,6 +14,7 @@ from quillan.review_dashboard import (
     AssignmentReviewDashboard,
     build_assignment_review_dashboard,
 )
+from quillan.scan_recovery_inventory import RecoveryInventory
 from quillan.review_work_queue import (
     WORK_QUEUE_CATEGORIES,
     AssignmentReviewWorkQueue,
@@ -122,11 +123,18 @@ def build_class_review_completion_view(
     workspace_root: str | Path,
     class_id: str,
     assignment_id: str,
+    *,
+    _scan_inventory: tuple[Path, RecoveryInventory] | None = None,
 ) -> ClassReviewCompletionView:
     """Build one focused view from one canonical dashboard snapshot."""
     root = Path(workspace_root)
     try:
-        dashboard = build_assignment_review_dashboard(root, class_id, assignment_id)
+        if _scan_inventory is None:
+            dashboard = build_assignment_review_dashboard(root, class_id, assignment_id)
+        else:
+            dashboard = build_assignment_review_dashboard(
+                root, class_id, assignment_id, _scan_inventory=_scan_inventory
+            )
         return derive_class_review_completion_view_from_dashboard(root, dashboard)
     except (OSError, ValueError) as error:
         if isinstance(error, ClassReviewCompletionError):

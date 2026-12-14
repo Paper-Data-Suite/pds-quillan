@@ -178,3 +178,33 @@ def test_dashboard_from_context_rejects_wrong_context_type() -> None:
         build_assignment_review_dashboard_from_read_context(
             cast(Any, object())
         )
+
+
+
+def test_attention_snapshot_preserves_dashboard_and_refuses_other_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from quillan.scan_recovery_inventory import discover_scan_recovery_inventory
+
+    _write_assignment(tmp_path)
+    _write_roster(tmp_path)
+    _write_records(tmp_path, STUDENT_ID)
+    expected = build_assignment_review_dashboard(tmp_path, CLASS_ID, ASSIGNMENT_ID)
+    inventory = discover_scan_recovery_inventory(tmp_path)
+    assert inventory.complete
+
+    def unexpected_scan(*_args: object) -> object:
+        raise AssertionError("shared snapshot repeated global inventory")
+
+    monkeypatch.setattr(
+        dashboard_module, "discover_scan_recovery_inventory", unexpected_scan
+    )
+    assert build_assignment_review_dashboard(
+        tmp_path, CLASS_ID, ASSIGNMENT_ID,
+        _scan_inventory=(tmp_path, inventory),
+    ) == expected
+    with pytest.raises(ReviewDashboardError, match="snapshot scope"):
+        build_assignment_review_dashboard(
+            tmp_path, CLASS_ID, ASSIGNMENT_ID,
+            _scan_inventory=(tmp_path / "other", inventory),
+        )

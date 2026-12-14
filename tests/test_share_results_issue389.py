@@ -366,3 +366,40 @@ def test_invalid_current_registration_contract_fails_closed(
 
     with pytest.raises(ShareResultsIntegrityError):
         build_share_results_status(tmp_path, CLASS_ID, ASSIGNMENT_ID)
+
+
+
+def test_attention_completion_snapshot_preserves_share_aggregate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from quillan.class_review_completion import ClassReviewCompletionView
+
+    _prepare_plain_pair(tmp_path)
+    view = ClassReviewCompletionView(
+        class_id=CLASS_ID, assignment_id=ASSIGNMENT_ID,
+        assignment_title="Synthetic", items=(),
+        category_counts=(("complete", 0), ("attention_required", 0)),
+        feedback_pdf_counts=(), feedback_markdown_counts=(),
+        unrostered_student_ids=(), warnings=("synthetic_warning",),
+    )
+    monkeypatch.setattr(
+        share_module, "build_class_review_completion_view", lambda *_: view
+    )
+    expected = build_share_results_status(tmp_path, CLASS_ID, ASSIGNMENT_ID)
+
+    def unexpected_completion(*_args: object) -> object:
+        raise AssertionError("completion snapshot was not reused")
+
+    monkeypatch.setattr(
+        share_module, "build_class_review_completion_view", unexpected_completion
+    )
+    assert build_share_results_status(
+        tmp_path, CLASS_ID, ASSIGNMENT_ID,
+        _completion_view=(tmp_path, view),
+    ) == expected
+    wrong_scope = build_share_results_status(
+        tmp_path, CLASS_ID, ASSIGNMENT_ID,
+        _completion_view=(tmp_path / "other", view),
+    )
+    assert wrong_scope.review_context is None
+    assert "review_completion_unavailable" in wrong_scope.warnings
