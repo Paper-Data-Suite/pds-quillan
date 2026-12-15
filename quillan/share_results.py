@@ -28,6 +28,7 @@ from quillan.academic_work_registration import (
 )
 from quillan.class_review_completion import (
     ClassReviewCompletionError,
+    ClassReviewCompletionView,
     build_class_review_completion_view,
 )
 from quillan.work_paths import quillan_work_ref
@@ -110,8 +111,14 @@ def build_share_results_status(
     workspace_root: str | Path,
     class_id: str,
     assignment_id: str,
+    *,
+    _completion_view: tuple[Path, ClassReviewCompletionView] | None = None,
 ) -> ShareResultsStatus:
-    """Build one privacy-minimal status snapshot without writing workspace state."""
+    """Build one privacy-minimal status snapshot without writing workspace state.
+
+    The private completion snapshot is only for the enclosing attention read;
+    registration, native result and publication validation always remain fresh.
+    """
     root = Path(workspace_root)
 
     try:
@@ -177,12 +184,15 @@ def build_share_results_status(
     )
     publication_plan = plan_share_publication(series)
 
-    review_context = _load_optional_review_context(
-        root,
-        class_id,
-        assignment_id,
-        warnings,
-    )
+    if _completion_view is None:
+        review_context = _load_optional_review_context(
+            root, class_id, assignment_id, warnings
+        )
+    else:
+        review_context = _load_optional_review_context(
+            root, class_id, assignment_id, warnings,
+            _completion_view=_completion_view,
+        )
 
     if not series.derived_catalog_available:
         warnings.append("publication_catalog_unavailable")
@@ -322,9 +332,20 @@ def _load_optional_review_context(
     class_id: str,
     assignment_id: str,
     warnings: list[str],
+    *,
+    _completion_view: tuple[Path, ClassReviewCompletionView] | None = None,
 ) -> ShareReviewContext | None:
     try:
-        view = build_class_review_completion_view(root, class_id, assignment_id)
+        if _completion_view is None:
+            view = build_class_review_completion_view(root, class_id, assignment_id)
+        else:
+            view_root, view = _completion_view
+            if (
+                view_root != root
+                or type(view) is not ClassReviewCompletionView
+                or (view.class_id, view.assignment_id) != (class_id, assignment_id)
+            ):
+                raise ClassReviewCompletionError("Invalid attention completion scope.")
     except (ClassReviewCompletionError, OSError, TypeError, ValueError):
         warnings.append("review_completion_unavailable")
         return None

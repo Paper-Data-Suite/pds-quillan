@@ -36,6 +36,7 @@ from quillan.record_context import (
     canonical_workspace_root,
 )
 from quillan.scan_recovery_inventory import (
+    RecoveryInventory,
     RecoveryInventoryItem,
     discover_scan_recovery_inventory,
 )
@@ -288,6 +289,8 @@ def evaluate_quillan_attention(
 
     accumulator = _AttentionAccumulator()
     partial = False
+    scan_snapshot: tuple[Path, RecoveryInventory] | None = None
+    shared_inventory_used = False
 
     try:
         scan_discovery = discover_scan_recovery_inventory(root)
@@ -296,6 +299,8 @@ def evaluate_quillan_attention(
     else:
         if not scan_discovery.complete:
             partial = True
+        elif type(scan_discovery) is RecoveryInventory:
+            scan_snapshot = (root, scan_discovery)
         _add_scan_review_attention(
             accumulator,
             tuple(
@@ -342,27 +347,51 @@ def evaluate_quillan_attention(
                 partial = True
                 continue
 
+            completion_snapshot: tuple[Path, ClassReviewCompletionView] | None = None
             try:
-                completion = build_class_review_completion_view(
-                    root,
-                    class_id,
-                    discovered.assignment_id,
-                )
+                if scan_snapshot is None:
+                    completion = build_class_review_completion_view(
+                        root, class_id, discovered.assignment_id
+                    )
+                else:
+                    shared_inventory_used = True
+                    completion = build_class_review_completion_view(
+                        root, class_id, discovered.assignment_id,
+                        _scan_inventory=scan_snapshot,
+                    )
+                    completion_snapshot = (root, completion)
             except (OSError, ClassReviewCompletionError, TypeError, ValueError):
                 partial = True
             else:
                 _add_review_attention(accumulator, completion, work_ref)
 
             try:
-                share_status = build_share_results_status(
-                    root,
-                    class_id,
-                    discovered.assignment_id,
-                )
+                if completion_snapshot is None:
+                    share_status = build_share_results_status(
+                        root, class_id, discovered.assignment_id
+                    )
+                else:
+                    share_status = build_share_results_status(
+                        root, class_id, discovered.assignment_id,
+                        _completion_view=completion_snapshot,
+                    )
             except (OSError, ShareResultsError, TypeError, ValueError):
                 partial = True
             else:
                 _add_share_attention(accumulator, share_status, work_ref)
+
+    # One invocation-local recovery snapshot is advisory, not an action
+    # authorization. Detect changes before returning an unqualified report.
+    # No snapshot survives this evaluation; incomplete initial scans retain
+    # the original independent dashboard/share read paths.
+    if shared_inventory_used and scan_snapshot is not None:
+        try:
+            closing_inventory = discover_scan_recovery_inventory(root)
+        except (OSError, RuntimeError, ValueError):
+            partial = True
+        else:
+            if not closing_inventory.complete or closing_inventory != scan_snapshot[1]:
+                partial = True
 
     notices: tuple[ModuleOperationsNotice, ...] = ()
     if partial:

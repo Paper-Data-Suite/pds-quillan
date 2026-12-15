@@ -35,7 +35,10 @@ from quillan.record_context import (
     mutable_json_copy,
     student_record_paths,
 )
-from quillan.scan_recovery_inventory import discover_scan_recovery_inventory
+from quillan.scan_recovery_inventory import (
+    RecoveryInventory,
+    discover_scan_recovery_inventory,
+)
 from quillan.submission_evidence_validation import selected_evidence_fingerprint
 from quillan.work_paths import _is_link_like
 
@@ -150,8 +153,14 @@ def build_assignment_review_dashboard(
     workspace_root: str | Path,
     class_id: str,
     assignment_id: str,
+    *,
+    _scan_inventory: tuple[Path, RecoveryInventory] | None = None,
 ) -> AssignmentReviewDashboard:
-    """Build a deterministic dashboard using only existing workspace records."""
+    """Build a deterministic dashboard using only existing workspace records.
+
+    Only an enclosing read-only attention evaluation supplies _scan_inventory.
+    Ordinary standalone callers always discover current recovery state.
+    """
     try:
         read_context = build_assignment_review_read_context(
             workspace_root,
@@ -160,13 +169,18 @@ def build_assignment_review_dashboard(
         )
     except ReviewReadContextError as error:
         raise ReviewDashboardError(str(error)) from error
-    return build_assignment_review_dashboard_from_read_context(read_context)
+    if _scan_inventory is None:
+        return build_assignment_review_dashboard_from_read_context(read_context)
+    return build_assignment_review_dashboard_from_read_context(
+        read_context, _scan_inventory=_scan_inventory
+    )
 
 
 def build_assignment_review_dashboard_from_read_context(
     read_context: AssignmentReviewReadContext,
     *,
     include_scan_review: bool = True,
+    _scan_inventory: tuple[Path, RecoveryInventory] | None = None,
 ) -> AssignmentReviewDashboard:
     """Compose a dashboard from one already-built canonical read context."""
     if type(read_context) is not AssignmentReviewReadContext:
@@ -178,6 +192,13 @@ def build_assignment_review_dashboard_from_read_context(
 
     assignment_context = read_context.assignment_context
     root = read_context.workspace_root
+    if _scan_inventory is not None and (
+        not include_scan_review
+        or _scan_inventory[0] != root
+        or type(_scan_inventory[1]) is not RecoveryInventory
+        or not _scan_inventory[1].complete
+    ):
+        raise ReviewDashboardError("Invalid attention recovery snapshot scope.")
     class_id = read_context.class_id
     assignment_id = read_context.assignment_id
     work_ref = assignment_context.paths.work_ref
@@ -417,7 +438,11 @@ def build_assignment_review_dashboard_from_read_context(
     if include_scan_review:
         scan_available = True
         try:
-            scan_discovery = discover_scan_recovery_inventory(root)
+            scan_discovery = (
+                discover_scan_recovery_inventory(root)
+                if _scan_inventory is None
+                else _scan_inventory[1]
+            )
             scan_available = scan_discovery.complete
             scan_warning_count = len(scan_discovery.warnings)
             for message in scan_discovery.warnings:
