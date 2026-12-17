@@ -119,7 +119,7 @@ def authenticated_c1() -> dict[str, Any]:
 
 
 def ambiguous_windows_path(raw: str) -> bool:
-    """Classify raw names before Win32 abspath can turn a device into \\.\NUL."""
+    """Classify raw names before Win32 abspath can normalize a device alias."""
     path = PureWindowsPath(raw)
     # Check the original spelling, including relative single-component names.
     # is_reserved() alone checks only the final component.
