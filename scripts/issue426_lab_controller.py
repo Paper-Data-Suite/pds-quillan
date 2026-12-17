@@ -281,6 +281,7 @@ def verify_dependency(distribution: str, module: str) -> tuple[Path, dict[str, A
          "Dependency origin outside candidate runtime")
     owned: set[Path] = set()
     checked = 0
+    native_dirs: set[Path] = set()
     for entry in dist.files or ():
         path = Path(os.path.abspath(dist.locate_file(entry)))
         need(path.is_relative_to(RUNTIME), "Dependency RECORD outside candidate runtime")
@@ -291,9 +292,12 @@ def verify_dependency(distribution: str, module: str) -> tuple[Path, dict[str, A
             expected = base64.urlsafe_b64decode(entry.hash.value + "=" * (-len(entry.hash.value) % 4)).hex()
             need(digest(path) == expected, "Dependency RECORD digest mismatch: " + distribution)
             checked += 1
-    need(origin in owned and checked > 0, "Dependency loader ownership mismatch")
+            if path.suffix.lower() in {".dll", ".pyd"}:
+                native_dirs.add(path.parent)
+    need(origin in owned and checked > 0 and native_dirs, "Dependency loader ownership mismatch")
     return origin, {"distribution":distribution,"version":dist.version,
-                    "record_hashes_verified":checked,"loader_sha256":digest(origin)}
+                    "record_hashes_verified":checked,"loader_sha256":digest(origin),
+                    "native_directories":sorted(str(path.relative_to(RUNTIME)) for path in native_dirs)}
 
 
 class DependencyInitialization:
@@ -301,9 +305,18 @@ class DependencyInitialization:
 
     BLAS_KEYS = frozenset({"OPENBLAS_MAIN_FREE", "GOTOBLAS_MAIN_FREE"})
 
-    def __init__(self, guard: MutationGuard, numpy_loader: Path, cv2_loader: Path):
+    def __init__(
+        self, guard: MutationGuard, numpy_loader: Path, cv2_loader: Path,
+        numpy_record: dict[str, Any], cv2_record: dict[str, Any],
+    ):
         self.guard = guard
+        self.numpy_loader = numpy_loader
         self.numpy_root = numpy_loader.parent
+        self.numpy_libs = self.numpy_root.parent / "numpy.libs"
+        self.numpy_native_dirs = {RUNTIME / rel for rel in numpy_record["native_directories"]}
+        self.cv2_native_dirs = {RUNTIME / rel for rel in cv2_record["native_directories"]}
+        need(self.numpy_libs in self.numpy_native_dirs,
+             "NumPy delvewheel directory lacks verified native RECORD payload")
         self.numpy_core = self.numpy_root / "_core" / "__init__.py"
         self.cv2_loader = cv2_loader
         self.original = os.environ.copy()
@@ -311,6 +324,7 @@ class DependencyInitialization:
         self.path_updated = False
         self.restoring_path = False
         self.events: list[str] = []
+        self.dll_refusals: list[dict[str, object]] = []
         need("PATH" in self.original and not self.BLAS_KEYS.intersection(self.original),
              "Unexpected inherited dependency environment")
         plain(self.numpy_core, False)
@@ -339,22 +353,43 @@ class DependencyInitialization:
             return False
         return True
 
+    def dll_owner(self, name: str, path: Path, function: str, target: Path) -> str | None:
+        """Bind a native search directory to the verified wheel and caller."""
+        if (name == "numpy" and path == self.numpy_loader and
+                function == "_delvewheel_patch_1_11_2" and
+                target == self.numpy_libs and target in self.numpy_native_dirs):
+            return "numpy_delvewheel"
+        if (name.startswith("numpy.") and path.is_relative_to(self.numpy_root) and
+                target in self.numpy_native_dirs):
+            return "numpy_submodule"
+        if (name == "cv2" and path == self.cv2_loader and function == "bootstrap" and
+                target in self.cv2_native_dirs):
+            return "opencv_bootstrap"
+        return None
+
     def permit(self, event: str, args: tuple[Any, ...]) -> bool:
         if event == "os.add_dll_directory":
-            if not self.dll_path(os.fsdecode(args[0])):
-                return False
-            # NumPy's distributor initialization and OpenCV's bootstrap
-            # can register DLL directories from their verified installed trees.
+            target = Path(os.fsdecode(args[0]))
+            valid = self.dll_path(str(target))
+            callers: list[str] = []
             frame = sys._getframe(1)
             while frame:
                 name = str(frame.f_globals.get("__name__", ""))
                 path = Path(frame.f_code.co_filename)
-                if ((name.startswith("numpy.") and path.is_relative_to(self.numpy_root)) or
-                        (name == "cv2" and path == self.cv2_loader and
-                         frame.f_code.co_name == "bootstrap")):
-                    self.events.append("runtime_dll_directory")
+                function = frame.f_code.co_name
+                if name == "numpy" or name.startswith("numpy.") or name == "cv2":
+                    callers.append(name + ":" + function)
+                owner = self.dll_owner(name, path, function, target) if valid else None
+                if owner is not None:
+                    self.events.append("runtime_dll_directory:" + owner)
                     return True
                 frame = frame.f_back
+            # Do not emit an arbitrary external path. Report the exact relative
+            # runtime target only if the spelling is ordinary and in scope.
+            relative = (str(target.relative_to(RUNTIME)) if valid else None)
+            self.dll_refusals.append({"runtime_target":relative,"callers":callers,
+                                      "path_valid":valid})
+            print("DLL_INITIALIZATION_REFUSED=" + json.dumps(self.dll_refusals[-1]), flush=True)
             return False
         key = os.fsdecode(args[0])
         value = os.fsdecode(args[1]) if event == "os.putenv" else None
@@ -377,7 +412,9 @@ class DependencyInitialization:
                 if not value.endswith(suffix):
                     return False
                 prefix = value[:-len(suffix)].split(";")
-                if not prefix or not all(self.dll_path(part) for part in prefix):
+                if not prefix or not all(
+                    self.dll_path(part) and Path(part) in self.cv2_native_dirs for part in prefix
+                ):
                     return False
                 self.path_updated = True
                 self.events.append("opencv_runtime_path_prefix")
@@ -606,6 +643,8 @@ def child(stage: Path, run: str, action: str) -> None:
     packages, point = c["verify_measure_packages"](lab, RUNTIME, "candidate")
     numpy_loader, numpy_record = verify_dependency("numpy", "numpy")
     cv2_loader, cv2_record = verify_dependency("opencv-python", "cv2")
+    need(numpy_record["version"] == "2.4.6" and cv2_record["version"] == "5.1.0.95",
+         "Native dependency versions differ from B2")
     need(not any(name == "quillan" or name.startswith("quillan.") or
                  name == "pds_core" or name.startswith("pds_core.") for name in sys.modules),
          "Application imported before guard")
@@ -643,12 +682,13 @@ def child(stage: Path, run: str, action: str) -> None:
         # J0, before allowing application imports or workspace mutations.
         guard.write_roots = (profile,)
         result["native_dependency_records"] = [numpy_record, cv2_record]
-        initializer = DependencyInitialization(guard, numpy_loader, cv2_loader)
+        initializer = DependencyInitialization(guard, numpy_loader, cv2_loader, numpy_record, cv2_record)
         print("NATIVE_DEPENDENCY_INITIALIZATION_START", flush=True)
         try:
             result["dependency_initialization"] = initializer.initialize()
         finally:
             result["dependency_initialization_events"] = list(initializer.events)
+            result["dependency_dll_refusals"] = list(initializer.dll_refusals)
         need(not guard.refusals and guard.dependency_init is None, "Dependency initialization guard failure")
         need(lab["inventory"](workspace) == expected_inventory, "Dependency initialization changed clone")
         print("NATIVE_DEPENDENCY_INITIALIZATION_PASS", flush=True)
