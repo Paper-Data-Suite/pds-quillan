@@ -283,6 +283,7 @@ def verify_dependency(distribution: str, module: str) -> tuple[Path, dict[str, A
     owned: set[Path] = set()
     checked = 0
     native_dirs: set[Path] = set()
+    native_files: dict[str, str] = {}
     for entry in dist.files or ():
         path = Path(os.path.abspath(dist.locate_file(entry)))
         need(path.is_relative_to(RUNTIME), "Dependency RECORD outside candidate runtime")
@@ -295,10 +296,12 @@ def verify_dependency(distribution: str, module: str) -> tuple[Path, dict[str, A
             checked += 1
             if path.suffix.lower() in {".dll", ".pyd"}:
                 native_dirs.add(path.parent)
+                native_files[str(path.relative_to(RUNTIME))] = expected
     need(origin in owned and checked > 0 and native_dirs, "Dependency loader ownership mismatch")
     return origin, {"distribution":distribution,"version":dist.version,
                     "record_hashes_verified":checked,"loader_sha256":digest(origin),
-                    "native_directories":sorted(str(path.relative_to(RUNTIME)) for path in native_dirs)}
+                    "native_directories":sorted(str(path.relative_to(RUNTIME)) for path in native_dirs),
+                    "native_files":native_files}
 
 
 class DependencyInitialization:
@@ -316,11 +319,13 @@ class DependencyInitialization:
         self.numpy_libs = self.numpy_root.parent / "numpy.libs"
         self.numpy_native_dirs = {RUNTIME / rel for rel in numpy_record["native_directories"]}
         self.cv2_native_dirs = {RUNTIME / rel for rel in cv2_record["native_directories"]}
+        self.cv2_native_files = {RUNTIME / rel: sha for rel, sha in cv2_record["native_files"].items()}
         need(self.numpy_libs in self.numpy_native_dirs,
              "NumPy delvewheel directory lacks verified native RECORD payload")
         self.numpy_core = self.numpy_root / "_core" / "__init__.py"
         self.cv2_loader = cv2_loader
         self.original = os.environ.copy()
+        self.original_import_path = list(sys.path)
         self.live_blas: set[str] = set()
         self.path_updated = False
         self.cv2_expected_path: str | None = None
@@ -509,12 +514,17 @@ class DependencyInitialization:
                 finally:
                     self.restoring_path = False
             need(os.environ.copy() == self.original, "Dependency import changed child environment")
+            need(sys.path == self.original_import_path, "Dependency import changed module search path")
+            native = Path(cv2._native.__file__)
+            need(native in self.cv2_native_files and native.suffix.lower() == ".pyd" and
+                 digest(native) == self.cv2_native_files[native], "OpenCV native extension identity mismatch")
             # Exercise the loaded native extension after restoring PATH.
             image = numpy.zeros((4, 5, 3), dtype=numpy.uint8)
             gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
             need(gray.shape == (4, 5) and not gray.any(), "OpenCV native canary failed")
             return {"numpy":numpy.__version__,"opencv":cv2.__version__,
                     "opencv_native_canary":True,"opencv_excluded_search_entries":dict(self.cv2_exclusions),
+                    "module_search_path_restored":True,"opencv_native_sha256":self.cv2_native_files[native],
                     "events":self.events,"environment_restored":True}
         finally:
             self.guard.dependency_init = None
