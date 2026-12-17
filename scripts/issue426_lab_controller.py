@@ -641,13 +641,19 @@ def child(stage: Path, run: str, action: str) -> None:
         guard_canaries(guard, stage)
         # Authenticate and exercise native dependencies in every child, including
         # J0, before allowing application imports or workspace mutations.
-        initializer = DependencyInitialization(guard, numpy_loader, cv2_loader)
-        result["dependency_initialization"] = initializer.initialize()
+        guard.write_roots = (profile,)
         result["native_dependency_records"] = [numpy_record, cv2_record]
+        initializer = DependencyInitialization(guard, numpy_loader, cv2_loader)
+        print("NATIVE_DEPENDENCY_INITIALIZATION_START", flush=True)
+        try:
+            result["dependency_initialization"] = initializer.initialize()
+        finally:
+            result["dependency_initialization_events"] = list(initializer.events)
         need(not guard.refusals and guard.dependency_init is None, "Dependency initialization guard failure")
+        need(lab["inventory"](workspace) == expected_inventory, "Dependency initialization changed clone")
         print("NATIVE_DEPENDENCY_INITIALIZATION_PASS", flush=True)
-        if action in {"preflight","restart"}:
-            guard.write_roots = (profile,)
+        if action not in {"preflight","restart"}:
+            guard.write_roots = (workspace, profile)
         with pdf_scope(guard, info_path, raster_path) as (info, convert, scratch):
             data = c["fictional_pdf"]()
             need(info(data)["Pages"] == 1, "PDF count canary")
