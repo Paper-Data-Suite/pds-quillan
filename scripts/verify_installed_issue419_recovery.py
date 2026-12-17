@@ -124,8 +124,17 @@ def _files(root: Path) -> dict[str, str]:
     }
 
 
-def _fixture(root: Path, *, color: str = "white") -> tuple[Any, Any, Path]:
-    root.mkdir(parents=True)
+def _fixture(
+    root: Path, *, color: str = "white", prepared_root: bool = False,
+    source_directory: Path | None = None,
+) -> tuple[Any, Any, Path]:
+    # #426's authenticated controller supplies an existing marked clone.
+    # The legacy standalone #419 fixture retains its original defaults.
+    if prepared_root:
+        if source_directory is None or not root.is_dir() or not source_directory.is_dir():
+            raise ValueError("Prepared fixture requires an existing clone and source directory.")
+    else:
+        root.mkdir(parents=True)
     assignment = _assignment()
     records = build_printable_response_record_set(
         CLASS_ID, assignment,
@@ -159,7 +168,7 @@ def _fixture(root: Path, *, color: str = "white") -> tuple[Any, Any, Path]:
     )
     route = build_printable_response_page_route(records.pages[0], ROUTE_ID)
     write_route_registration(root, route.registration)
-    source = root.parent / (root.name + "-source.png")
+    source = (source_directory if source_directory is not None else root.parent) / (root.name + "-source.png")
     Image.new("RGB", (30, 20), color).save(source)
     retained = retain_source_scan(root, source)
     write_routing_failure_metadata(
