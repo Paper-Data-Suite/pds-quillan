@@ -151,7 +151,11 @@ class MutationGuard:
             if raw is None:
                 self.deny("unresolved_descriptor")
         try:
-            path = Path(os.path.abspath(os.fsdecode(raw if raw is not None else ".")))
+            requested = Path(os.fsdecode(raw if raw is not None else "."))
+            if (".." in requested.parts or (requested.drive and not requested.is_absolute()) or
+                    (requested.root and not requested.drive) or str(requested).startswith("\\\\")):
+                self.deny("ambiguous_windows_path")
+            path = Path(os.path.abspath(requested))
         except (ValueError, TypeError, OSError):
             self.deny("uninterpretable_path")
             raise AssertionError("unreachable")
@@ -316,6 +320,8 @@ def pdf_scope(guard: MutationGuard, pdfinfo: Path, pdftoppm: Path):
     original_info = impl.pdfinfo_from_bytes
     original_convert = impl.convert_from_bytes
     active = False
+    active_digest: str | None = None
+    active_page: int | None = None
 
     def checked_spawn(argv: list[str], **kwargs: Any) -> Any:
         need(active and type(argv) is list and argv, "Unscoped PDF spawn")
@@ -325,14 +331,17 @@ def pdf_scope(guard: MutationGuard, pdfinfo: Path, pdftoppm: Path):
         if tool == pdfinfo:
             need(len(rest) == 1, "Unexpected pdfinfo options")
             path = guard.check_path(rest[0])
-            need(path.parent == scratch and path.is_file(), "pdfinfo input not in scratch")
+            need(path.parent == scratch and path.is_file() and digest(path) == active_digest,
+                 "pdfinfo input identity mismatch")
         elif rest != ["-v"]:
             # pdf2image 1.17.1 default single-page PPM to stdout: no output path.
             need(len(rest) == 7 and rest[0:2] == ["-r", "200"] and
                  rest[3] == "-f" and rest[5] == "-l" and rest[4] == rest[6] and
-                 re.fullmatch(r"[1-9][0-9]*", rest[4]), "Unexpected raster arguments")
+                 re.fullmatch(r"[1-9][0-9]*", rest[4]) and int(rest[4]) == active_page,
+                 "Unexpected raster arguments")
             path = guard.check_path(rest[2])
-            need(path.parent == scratch and path.is_file(), "Raster input not in scratch")
+            need(path.parent == scratch and path.is_file() and digest(path) == active_digest,
+                 "Raster input identity mismatch")
         need(set(kwargs) <= {"env", "stdout", "stderr", "startupinfo"} and
              kwargs.get("stdout") == subprocess.PIPE and kwargs.get("stderr") == subprocess.PIPE,
              "Unexpected PDF subprocess options")
@@ -346,15 +355,19 @@ def pdf_scope(guard: MutationGuard, pdfinfo: Path, pdftoppm: Path):
             guard.spawn, guard.spawn_cwd = None, None
 
     def invoke(fn: Any, data: bytes, **kwargs: Any) -> Any:
-        nonlocal active
+        nonlocal active, active_digest, active_page
         need(not active and type(data) is bytes and not any(scratch.iterdir()), "PDF scratch not fresh")
         active = True
+        active_digest = hashlib.sha256(data).hexdigest()
+        active_page = kwargs.get("first_page")
         tempfile.tempdir = str(scratch)
         try:
             return fn(data, poppler_path=str(pdfinfo.parent), timeout=120, **kwargs)
         finally:
             tempfile.tempdir = prior_temp
             active = False
+            active_digest = None
+            active_page = None
             if not guard.refusals:
                 need(not any(scratch.iterdir()), "PDF scratch residue")
 
@@ -514,6 +527,7 @@ def controller(batch: bool) -> None:
     full_sha = c["prior_full_receipt"](lab, prior, r1_sha)
     split_sha = c["split_receipt"](lab, prior_sha, r1_sha, full_sha)
     need(digest(wheel) == WHEEL, "Candidate wheel mismatch")
+    print("PRIOR_C1_B2_EVIDENCE_PASS", flush=True)
     c["git_archive"](git, REPO, APP_SOURCE, stage / "application", ["quillan"])
     need(c["wheel_source_comparison"](wheel, stage / "application")["exact_packaged_byte_parity"],
          "Wheel source mismatch")
@@ -593,6 +607,7 @@ def controller(batch: bool) -> None:
         plan, env = prepare()
         execute("preflight", plan, env)
         need(snapshots[plan["run"]] == {}, "Preflight clone changed")
+        print("J0_GUARD_AND_INSTALLED_PROVENANCE_PASS", flush=True)
         if batch:
             plan, env = prepare()
             positive = execute("journey", plan, env)
