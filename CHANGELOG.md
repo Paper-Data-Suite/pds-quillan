@@ -20,6 +20,18 @@ planning and do not by themselves represent releases.
   version changes alone do not require Meridian or Vitrine releases.
 - Replace the historical multi-Core release matrix with one authenticated
   Core 0.6.7 installed-wheel qualification for current development.
+- Reconcile verified retained-scan recoveries with active attention and review
+  queues (#423), keeping recovered evidence available to scoring.
+- Adopt Core-owned workspace Notes & Tasks and shared classroom administration
+  handoff (#424–425); preserve review drafts, scope revalidation and owner
+  durability semantics.
+- Share validated invocation-local recovery and review-completion snapshots in
+  full attention evaluation (#427). Controlled installed x64 synthetic comparison:
+  81.95 s to 11.02 s mean, exact report/state parity; no persistent cache or
+  production-workspace benchmark. Suite UI and ARM64 timing not established.
+- Consolidated release preparation remains under #426, including #432
+  enrollment-history compatibility disposition. These merged changes are not
+  a new published v0.10.6 release.
 
 ## 0.10.5 - 2026-10-03
 

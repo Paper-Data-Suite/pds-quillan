@@ -3,6 +3,8 @@
 The original #421 release remains historical. The current source retains the
 0.10.6 version until #426. This gate is not release authorization.
 
+**#426 supersession:** see the [consolidated release qualification plan](issue426_consolidated_release_plan.md). The short command below is historical intermediate tooling, not the current release gate. Do not execute it for #426: its ordinary temporary directories and inherited environment are not the verified Synthetic Lab boundary.
+
 ## Boundary
 
 Quillan v0.10.6 adopts Core v0.6.5 publication reader-support metadata and includes

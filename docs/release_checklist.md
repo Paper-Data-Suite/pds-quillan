@@ -1,6 +1,6 @@
 # Quillan v0.10.6 — Short Release Checklist
 
-Historical #421: Core 0.6.5 reader-contract compatibility. Current development gate: Core 0.6.7 (#424). Publication belongs to #426.
+Historical #421: Core 0.6.5 reader-contract compatibility. Current development gate: Core 0.6.7 (#424). Publication belongs to #426. The checklist below is retained as intermediate history, not the consolidated release acceptance checklist. Use the [#426 qualification plan](issue426_consolidated_release_plan.md) and Synthetic Lab safety contract for all new execution.
 
 - [x] Core 0.6.5 was published; exact wheel SHA-256 documented.
 - [x] Source reader-contract declaration added in Slice 1.

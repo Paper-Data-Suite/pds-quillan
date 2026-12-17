@@ -520,6 +520,8 @@ environment. Source CI is run once, without historical multi-Core matrices.
 These checks never grant release authorization or make reader metadata a
 consumer authorization decision.
 
+For consolidated #426 qualification, the [release preparation plan](docs/issue426_consolidated_release_plan.md) supersedes the intermediate v0.10.6 gate. Execute new development, diagnostics and acceptance only in verified marked Synthetic Lab workspaces with separate profiles and candidate runtimes. Never test a teacher's actual workspace, even read-only. The legacy intermediate release validator is not authorized as the #426 gate.
+
 Core 0.6 adoption is compatibility infrastructure only. It does not register
 Academic Work, generate or publish Academic Result manifests, create Publication
 Records or withdrawals, rebuild the academic catalog, assign Academic Periods,
