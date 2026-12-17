@@ -2,8 +2,8 @@
 
 Development candidate only; Windows x64, exact previously accepted C1 wheel.
 No production workspace, install, network, or release. The audit boundary is
-application-level, not an OS sandbox. The preflight action executes custody and guard canaries only; journey is
-a separate explicitly selected lab exercise.
+application-level, not an OS sandbox. The preflight action exercises custody and guard canaries; batch runs all
+six child processes on five separate marked clones.
 """
 from __future__ import annotations
 
@@ -35,7 +35,9 @@ C1_DRIVER = "00372aadc41296a9eae46da84c93eb389f7c6d4b1546d30a6292736ac69e7ca7"
 WHEEL = "a99bb482ff55c2498c29075e67df21830b74ae38070c7fd1021840eb8bd43983"
 APP_SOURCE = "f90ec4cd68ea0168f577c34b8884bf325ccd5f4c"
 APP_TREE = "81a5953b27c6e939c97f8755223b868dfda913f6"
-ADAPTER_SOURCE = "1334b620df56d7fb8f96447562525084234a200b"
+ADAPTER_SOURCE = "016d706f44d2c22bd43361768e2c1cbbff6ca0f2"
+ADAPTER_TREE = "79cd262ccf9baeaa214743b9367c7d8b34aced3a"
+ACTIONS = ("preflight", "journey", "ambiguous", "historical", "integrity", "restart")
 LAB_SOURCE = "eeec1bb58befee39dc1495cc094f55e6524072eb"
 LAB_ARCHIVE = "cf07e110191a597b8469dfdd6c5b39acca91546c9c249068f5dfab2779a00d10"
 RUNTIME_ID = "starter-5c27866becadceac"
@@ -307,7 +309,7 @@ def pdf_scope(guard: MutationGuard, pdfinfo: Path, pdftoppm: Path):
     import pdf2image
     import pdf2image.pdf2image as impl
 
-    scratch = guard.profile / "pdf-scratch"
+    scratch = guard.profile / ("pdf-scratch-" + secrets.token_hex(8))
     scratch.mkdir()
     prior_temp = tempfile.tempdir
     original = impl.Popen
@@ -376,16 +378,19 @@ def pdf_scope(guard: MutationGuard, pdfinfo: Path, pdftoppm: Path):
         tempfile.tempdir = prior_temp
 
 
-def child(stage: Path, run: str, journey: bool) -> None:
+def child(stage: Path, run: str, action: str) -> None:
     plain(stage)
     need(stage.parent == ROOT / "artifacts" and re.fullmatch(r"q426-b1b-[0-9a-f]{16}", stage.name),
          "Unexpected stage")
     need(re.fullmatch(r"labrun-[0-9a-f]{16}", run), "Invalid run identity")
     # Bind archives and action before running any archived Python.
-    binding = read_json(stage / "binding.json")
+    need(action in ACTIONS, "Invalid child action")
+    binding = read_json(stage / (action + "-binding.json"))
     receipt_path = ROOT / "receipts" / (run + "-prepared.json")
     need(binding == {
-        "stage": stage.name, "run": run, "journey": journey,
+        "stage": stage.name, "run": run, "action": action,
+        "restart_snapshot_sha256": (digest(stage / "restart-inventory.json") if action == "restart" else None),
+        "positive_receipt_sha256": (digest(stage / "journey-child.json") if action == "restart" else None),
         "controller_sha256": digest(Path(__file__).resolve()),
         "prepared_receipt_sha256": digest(receipt_path),
         "lab_inventory_digest": inventory_digest(stage / "lab"),
@@ -415,16 +420,23 @@ def child(stage: Path, run: str, journey: bool) -> None:
              not any(key in os.environ for key in ("PYTHONHOME", "PYTHONPATH")),
              "Unexpected interpreter or import authority")
     check()
-    need(lab["inventory"](workspace) == {}, "Recipe clone is not fresh")
+    expected_inventory = read_json(stage / "restart-inventory.json") if action == "restart" else {}
+    need(lab["inventory"](workspace) == expected_inventory, "Prepared clone state mismatch")
     # Exact installed module ownership and RECORD verification; no source overlay.
-    packages, _ = c["verify_measure_packages"](lab, RUNTIME, "candidate")
+    packages, point = c["verify_measure_packages"](lab, RUNTIME, "candidate")
     need(not any(name == "quillan" or name.startswith("quillan.") or
                  name == "pds_core" or name.startswith("pds_core.") for name in sys.modules),
          "Application imported before guard")
     adapter_path = stage / "adapter" / "scripts" / "issue426_recovery_journey.py"
     plain(adapter_path, False)
-    compile(adapter_path.read_bytes(), str(adapter_path), "exec")
+    for name in ("issue426_recovery_journey.py","issue426_recovery_checks.py",
+                 "verify_installed_issue419_recovery.py"):
+        file = adapter_path.with_name(name)
+        plain(file, False)
+        compile(file.read_bytes(), str(file), "exec")
     adapter = runpy.run_path(str(adapter_path))
+    checks = runpy.run_path(str(adapter_path.with_name("issue426_recovery_checks.py")))
+    positive = read_json(stage / "journey-child.json") if action == "restart" else None
     tool = shutil.which("pdfinfo.exe")
     raster = shutil.which("pdftoppm.exe")
     need(tool and raster, "Missing Poppler tools")
@@ -442,9 +454,11 @@ def child(stage: Path, run: str, journey: bool) -> None:
     guard = MutationGuard(workspace, profile, stage, windows_descriptor_resolver())
     sys.addaudithook(guard.hook)
     guard.active = True
-    result: dict[str, Any] = {"run":run, "status":"BLOCKED", "packages":packages}
+    result: dict[str, Any] = {"run":run, "action":action, "status":"BLOCKED", "packages":packages}
     try:
         guard_canaries(guard, stage)
+        if action in {"preflight","restart"}:
+            guard.write_roots = (profile,)
         with pdf_scope(guard, info_path, raster_path) as (info, convert, scratch):
             data = c["fictional_pdf"]()
             need(info(data)["Pages"] == 1, "PDF count canary")
@@ -454,24 +468,32 @@ def child(stage: Path, run: str, journey: bool) -> None:
             from pds_core.workspace import resolve_workspace_root
             need(resolve_workspace_root() == workspace, "Core effective root mismatch")
             result["pdf_canary"] = {"pages":1,"images":1,"pdftoppm_sha256":raster_sha}
-            if journey:
-                scope = adapter["JourneyScope"](run, workspace, profile, RUNTIME, check,
-                    lab["inventory"], lambda p: plain(p, False))
+            scope = adapter["JourneyScope"](run, workspace, profile, RUNTIME, check,
+                lab["inventory"], lambda p: plain(p, False))
+            if action == "journey":
                 result["journey"] = adapter["run_journey"](scope)
+            elif action in {"ambiguous","historical","integrity"}:
+                result["negative"] = checks["negative"](scope, action,
+                    adapter_path.with_name("verify_installed_issue419_recovery.py"))
+            elif action == "restart":
+                need(positive is not None and positive["status"] == "CHILD_PASS" and
+                     positive["run"] == run, "Positive receipt mismatch")
+                result["restart"] = checks["restart_readback"](scope, positive["journey"], point)
+                need(lab["inventory"](workspace) == expected_inventory, "Restart changed clone")
             else:
                 need(lab["inventory"](workspace) == {}, "Preflight changed clone")
         need(not guard.refusals, "Audited refusal")
-        result["status"] = "J1_J2_J4_CHILD_PASS" if journey else "J0_CHILD_PASS"
+        result["status"] = "CHILD_PASS"
     finally:
         guard.active = False
         result["audit_events"] = dict(guard.events)
         result["audit_refusals"] = guard.refusals
         result["pdf_tool_unchanged"] = digest(info_path) == PDFINFO and digest(raster_path) == raster_sha
         result["marker_unchanged"] = read_json(workspace / MARKER) == lab["marker"]("clone", run)
-        lab["write_new"](stage / "child.json", result)
+        lab["write_new"](stage / (action + "-child.json"), result)
 
 
-def controller(journey: bool) -> None:
+def controller(batch: bool) -> None:
     need(os.name == "nt" and sysconfig.get_platform() == "win-amd64" and
          sys.flags.isolated and sys.flags.dont_write_bytecode and sys.version_info[:3] == (3, 11, 9),
          "Use native standalone Windows x64 Python 3.11.9 -I -B")
@@ -496,6 +518,13 @@ def controller(journey: bool) -> None:
     need(c["wheel_source_comparison"](wheel, stage / "application")["exact_packaged_byte_parity"],
          "Wheel source mismatch")
     c["git_archive"](git, REPO, ADAPTER_SOURCE, stage / "adapter", ["scripts"])
+    # The archive helper verifies the application tree; explicitly verify this
+    # separate qualification source tree as well, using only the Git object DB.
+    git_env = {k:v for k,v in os.environ.items() if k.upper() in {"SYSTEMROOT","WINDIR","PATH","PATHEXT","COMSPEC"}}
+    git_env.update(GIT_CONFIG_NOSYSTEM="1",GIT_CONFIG_GLOBAL=os.devnull,GIT_OPTIONAL_LOCKS="0",GIT_TERMINAL_PROMPT="0")
+    actual = subprocess.run([git,"-C",str(REPO),"rev-parse",ADAPTER_SOURCE+"^{tree}"],
+                            env=git_env, check=True, capture_output=True, text=True, timeout=120)
+    need(actual.stdout.strip() == ADAPTER_TREE, "Adapter tree mismatch")
     script = stage / "controller.py"
     shutil.copyfile(Path(__file__).resolve(), script)
     baseline, _, starter = lab["R"]["registered_source"]()
@@ -503,68 +532,128 @@ def controller(journey: bool) -> None:
     protected = (RUNTIME, ROOT / "runtime" / RUNTIME_ID, stage / "lab",
                  stage / "application", stage / "adapter")
     before = [lab["inventory"](p) for p in protected]
-    plan, env = lab["prepare_run"](RECIPE, RUNTIME_ID)
-    prepared = ROOT / "receipts" / (plan["run"] + "-prepared.json")
-    binding = {"stage":stage.name,"run":plan["run"],"journey":journey,
-               "controller_sha256":digest(script),"prepared_receipt_sha256":digest(prepared),
-               "lab_inventory_digest":inventory_digest(stage / "lab"),
-               "adapter_inventory_digest":inventory_digest(stage / "adapter")}
-    lab["write_new"](stage / "binding.json", binding)
-    env.update(PIP_NO_INDEX="1", PIP_DISABLE_PIP_VERSION_CHECK="1",
-               PIP_CONFIG_FILE=os.devnull, PYTHONDONTWRITEBYTECODE="1")
+    fixture_id = c["FIXTURE"]
+    fixture = ROOT / "baseline" / fixture_id
+    fixture_receipt = read_json(ROOT / "receipts" / (fixture_id + ".json"))
+    need(lab["inventory"](fixture) == fixture_receipt["baseline_inventory"] and
+         read_json(fixture / MARKER) == lab["marker"]("baseline", fixture_id),
+         "Prior named fixture custody")
+    prior_files = {ROOT / "receipts" / (ident + ".json"):digest(ROOT / "receipts" / (ident + ".json"))
+                   for ident in (c["OLD_STAGE"],c["R1_STAGE"],c["FULL_STAGE"],c["SPLIT_STAGE"],C1_STAGE)}
     python = RUNTIME / "Scripts" / "python.exe"
     plain(python, False)
-    report: dict[str, Any] = {"status":"BLOCKED","stage":stage.name,"run":plan["run"],
-                             "wheel_sha256":WHEEL,"prior_split_receipt_sha256":split_sha}
-    try:
-        proc = subprocess.run([str(python), "-I", "-B", str(script), "_child", str(stage),
-                               plan["run"], "journey" if journey else "preflight"],
+    report: dict[str, Any] = {"status":"BLOCKED","stage":stage.name,
+        "wheel_sha256":WHEEL,"prior_split_receipt_sha256":split_sha,"children":{}}
+    bindings: dict[str, dict[str, Any]] = {}
+    snapshots: dict[str, dict[str, str]] = {}
+    plans: dict[str, tuple[Any, Any]] = {}
+    def prepare() -> tuple[Any, Any]:
+        plan, env = lab["prepare_run"](RECIPE, RUNTIME_ID)
+        env.update(PIP_NO_INDEX="1", PIP_DISABLE_PIP_VERSION_CHECK="1",
+                   PIP_CONFIG_FILE=os.devnull, PYTHONDONTWRITEBYTECODE="1")
+        plans[plan["run"]] = (plan, env)
+        return plan, env
+
+    def execute(action: str, plan: Any, env: Any) -> dict[str, Any]:
+        run = plan["run"]
+        prepared = ROOT / "receipts" / (run + "-prepared.json")
+        binding = {"stage":stage.name,"run":run,"action":action,
+                   "restart_snapshot_sha256":digest(stage / "restart-inventory.json") if action == "restart" else None,
+                   "positive_receipt_sha256":digest(stage / "journey-child.json") if action == "restart" else None,
+                   "controller_sha256":digest(script),"prepared_receipt_sha256":digest(prepared),
+                   "lab_inventory_digest":inventory_digest(stage / "lab"),
+                   "adapter_inventory_digest":inventory_digest(stage / "adapter")}
+        lab["write_new"](stage / (action + "-binding.json"), binding)
+        bindings[action] = binding
+        print("=== " + action + " ===", flush=True)
+        proc = subprocess.run([str(python), "-I", "-B", str(script), "_child", str(stage), run, action],
                               cwd=plan["profile"], env=env, stdin=subprocess.DEVNULL,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=3600)
-        with (stage / "child.log").open("xb") as log:
-            log.write(proc.stdout)
-        report["child_exit"] = proc.returncode
-        report["child_log_sha256"] = digest(stage / "child.log")
+        log = stage / (action + ".log")
+        with log.open("xb") as stream:
+            stream.write(proc.stdout)
+        entry: dict[str, Any] = {"run":run,"exit":proc.returncode,"log_sha256":digest(log)}
+        report["children"][action] = entry
         if proc.returncode != 0:
-            print("CHILD_BLOCKED_LOG=" + str(stage / "child.log"), flush=True)
-        need(proc.returncode == 0, "Child blocked; retain log")
-        result = read_json(stage / "child.json")
-        report["child"] = result
-        need(result["status"] == ("J1_J2_J4_CHILD_PASS" if journey else "J0_CHILD_PASS") and
-             not result["audit_refusals"] and result["pdf_tool_unchanged"] and
-             result["marker_unchanged"], "Child receipt mismatch")
-        report["status"] = "QUILLAN_426_B1B_JOURNEY_PASS" if journey else "QUILLAN_426_B1B_J0_PASS"
+            print("CHILD_BLOCKED_LOG=" + str(log), flush=True)
+            print(proc.stdout.decode("utf-8",errors="replace")[-6000:], flush=True)
+        need(proc.returncode == 0, action + " blocked; retain log")
+        result = read_json(stage / (action + "-child.json"))
+        entry["receipt_sha256"] = digest(stage / (action + "-child.json"))
+        entry["receipt"] = result
+        need(result["status"] == "CHILD_PASS" and result["action"] == action and result["run"] == run and
+             not result["audit_refusals"] and result["pdf_tool_unchanged"] and result["marker_unchanged"],
+             "Child receipt mismatch")
+        workspace = Path(plan["workspace"])
+        snapshots[run] = lab["inventory"](workspace)
+        print("CHILD_PASS=" + action, flush=True)
+        return result
+
+    try:
+        plan, env = prepare()
+        execute("preflight", plan, env)
+        need(snapshots[plan["run"]] == {}, "Preflight clone changed")
+        if batch:
+            plan, env = prepare()
+            positive = execute("journey", plan, env)
+            need(positive["journey"]["status"] == "J1_J2_J4_ADAPTER_PASS", "Journey incomplete")
+            snapshot = dict(snapshots[plan["run"]])
+            lab["write_new"](stage / "restart-inventory.json", snapshot)
+            restart = execute("restart", plan, env)
+            need(restart["restart"]["status"] == "RESTART_READBACK_PASS" and
+                 snapshots[plan["run"]] == snapshot, "Restart did not preserve positive clone")
+            for case in ("ambiguous","historical","integrity"):
+                neg, nenv = prepare()
+                result = execute(case, neg, nenv)
+                need(result["negative"]["case"] == case, "Negative-case identity mismatch")
+            need(len(plans) == 5 and len(report["children"]) == 6, "Batch coverage mismatch")
+            report["status"] = "QUILLAN_426_B1_BATCH_PASS"
+        else:
+            report["status"] = "QUILLAN_426_B1B_J0_PASS"
     finally:
         try:
             lab["R"]["check_baseline"](baseline, starter["baseline_inventory"])
             report["protected_inventories_unchanged"] = all(
                 lab["inventory"](p) == snapshot for p, snapshot in zip(protected, before, strict=True))
+            report["named_fixture_unchanged"] = (lab["inventory"](fixture) == fixture_receipt["baseline_inventory"]
+                    and read_json(fixture / MARKER) == lab["marker"]("baseline", fixture_id))
             report["wheel_unchanged"] = digest(wheel) == WHEEL
-            report["binding_unchanged"] = read_json(stage / "binding.json") == binding and (
-                digest(prepared) == binding["prepared_receipt_sha256"] and
-                digest(script) == binding["controller_sha256"])
-            need(report["protected_inventories_unchanged"] and report["wheel_unchanged"] and
-                 report["binding_unchanged"], "Custody mismatch")
+            report["prior_receipts_unchanged"] = all(digest(p)==v for p,v in prior_files.items())
+            report["bindings_unchanged"] = all(
+                read_json(stage / (action+"-binding.json")) == binding and
+                digest(ROOT / "receipts" / (binding["run"]+"-prepared.json")) == binding["prepared_receipt_sha256"] and
+                digest(script) == binding["controller_sha256"] and
+                (action != "restart" or (digest(stage / "restart-inventory.json") == binding["restart_snapshot_sha256"]
+                    and digest(stage / "journey-child.json") == binding["positive_receipt_sha256"]))
+                for action,binding in bindings.items())
+            report["completed_clones_preserved"] = all(
+                lab["inventory"](ROOT / "workspaces" / run) == snapshot and
+                read_json(ROOT / "workspaces" / run / MARKER) == lab["marker"]("clone", run)
+                for run,snapshot in snapshots.items())
+            need(all(report[k] for k in ("protected_inventories_unchanged","named_fixture_unchanged",
+                 "wheel_unchanged","prior_receipts_unchanged","bindings_unchanged",
+                 "completed_clones_preserved")), "Custody mismatch")
         except BaseException:
             report["status"] = "BLOCKED"
             raise
         finally:
             lab["write_new"](ROOT / "receipts" / (stage.name + ".json"), report)
+            print("RECEIPT=" + str(ROOT / "receipts" / (stage.name + ".json")), flush=True)
             print("FINAL_STATUS=" + report["status"], flush=True)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("preflight", "journey", "_child"))
+    parser.add_argument("action", choices=("preflight", "batch", "_child"))
     parser.add_argument("child_args", nargs="*")
     args = parser.parse_args()
     if args.action == "_child":
-        need(len(args.child_args) == 3 and args.child_args[2] in ("preflight", "journey"),
+        need(len(args.child_args) == 3 and args.child_args[2] in ACTIONS,
              "Invalid child invocation")
-        child(Path(args.child_args[0]), args.child_args[1], args.child_args[2] == "journey")
+        child(Path(args.child_args[0]), args.child_args[1], args.child_args[2])
     else:
         need(not args.child_args, "Unexpected arguments")
-        controller(args.action == "journey")
+        controller(args.action == "batch")
 
 
 if __name__ == "__main__":
