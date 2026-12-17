@@ -2,8 +2,8 @@
 
 Development candidate only; Windows x64, exact previously accepted C1 wheel.
 No production workspace, install, network, or release. The audit boundary is
-application-level, not an OS sandbox. The default run executes custody and
-guard canaries only; --journey is a separate explicitly selected lab exercise.
+application-level, not an OS sandbox. The preflight action executes custody and guard canaries only; journey is
+a separate explicitly selected lab exercise.
 """
 from __future__ import annotations
 
@@ -70,6 +70,25 @@ def digest(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def file_inventory(root: Path) -> dict[str, str]:
+    """Snapshot only one already authenticated lab archive."""
+    plain(root)
+    result: dict[str, str] = {}
+    for directory, dirs, names in os.walk(root, followlinks=False):
+        base = Path(directory)
+        for name in dirs:
+            plain(base / name)
+        for name in names:
+            file = base / name
+            result[file.relative_to(root).as_posix()] = digest(file)
+    return result
+
+
+def inventory_digest(root: Path) -> str:
+    value = json.dumps(file_inventory(root), sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
 def read_json(path: Path) -> dict[str, Any]:
     plain(path, False)
     value = json.loads(path.read_text(encoding="utf-8"))
@@ -134,6 +153,13 @@ class MutationGuard:
         except (ValueError, TypeError, OSError):
             self.deny("uninterpretable_path")
             raise AssertionError("unreachable")
+        # NTFS stream syntax and DOS device aliases must not be interpreted
+        # as ordinary descendants. Refuse ambiguous names before lstat.
+        if (path.is_reserved() or any(
+                ":" in part or any(char in part for char in "<>\"|?*") or
+                part.endswith((" ", ".")) or any(ord(char) < 32 for char in part)
+                for part in path.parts[1:])):
+            self.deny("ambiguous_windows_path")
         roots = self.write_roots if write else self.read_roots
         if not any(path.is_relative_to(root) for root in roots) and not (not write and path in self.control_files):
             self.deny("outside_write_scope" if write else "outside_read_scope")
@@ -197,6 +223,14 @@ class MutationGuard:
             if event in {"os.mkdir", "os.remove", "os.rmdir", "os.chmod", "os.utime", "shutil.rmtree"}:
                 if args[-1] not in (None, -1):
                     self.deny("relative_descriptor_mutation")
+            if event == "os.mkdir":
+                candidate = Path(os.path.abspath(os.fsdecode(args[0])))
+                if candidate in self.write_roots:
+                    # ensure_workspace_root may call mkdir(exist_ok=True).
+                    # Only an already present, ordinary exact root is allowed.
+                    plain(candidate)
+                    self.events["existing_root_mkdir"] += 1
+                    return
             self.check_path(args[0], True)
             self.events[event] += 1
             return
@@ -239,9 +273,19 @@ def guard_canaries(guard: MutationGuard, stage: Path) -> None:
     need(path.read_text(encoding="utf-8") == "fictional", "Guard positive read")
     path.rename(moved)
     moved.unlink()
+    # Real descriptor-backed atomic writer canary.
+    fd, temporary = tempfile.mkstemp(dir=guard.profile)
+    with os.fdopen(fd, "wb") as stream:
+        stream.write(b"fictional atomic write")
+    temporary_path = Path(temporary)
+    need(temporary_path.read_bytes() == b"fictional atomic write", "Descriptor canary")
+    temporary_path.unlink()
+    guard.workspace.mkdir(exist_ok=True)
     for action, reason in (
         (lambda: (stage / "forbidden.txt").open("x"), "outside_write_scope"),
         (lambda: guard.marker.open("w"), "protected_root_or_marker"),
+        (lambda: (guard.profile / "fake.txt:stream").open("x"), "ambiguous_windows_path"),
+        (lambda: (guard.profile / "NUL").open("x"), "ambiguous_windows_path"),
         (lambda: (stage.parent / "fictional-outside-scope.txt").open("rb"), "outside_read_scope"),
         (lambda: guard.hook("os.symlink", ("a", "b", -1)), "os.symlink"),
         (lambda: guard.hook("subprocess.Popen", ("not-approved", [], None, {})), "unapproved_subprocess"),
@@ -252,7 +296,7 @@ def guard_canaries(guard: MutationGuard, stage: Path) -> None:
             need(str(exc) == reason, "Unexpected guard refusal")
         else:
             raise RuntimeError("Guard canary failed to refuse")
-    need(len(guard.refusals) == 5, "Guard refusal count")
+    need(len(guard.refusals) == 7, "Guard refusal count")
     guard.refusals.clear()
     guard.events.clear()
 
@@ -303,9 +347,11 @@ def pdf_scope(guard: MutationGuard, pdfinfo: Path, pdftoppm: Path):
         nonlocal active
         need(not active and type(data) is bytes and not any(scratch.iterdir()), "PDF scratch not fresh")
         active = True
+        tempfile.tempdir = str(scratch)
         try:
             return fn(data, poppler_path=str(pdfinfo.parent), timeout=120, **kwargs)
         finally:
+            tempfile.tempdir = prior_temp
             active = False
             if not guard.refusals:
                 need(not any(scratch.iterdir()), "PDF scratch residue")
@@ -318,7 +364,6 @@ def pdf_scope(guard: MutationGuard, pdfinfo: Path, pdftoppm: Path):
              "Only one explicit physical page permitted")
         return invoke(original_convert, data, first_page=first_page, last_page=last_page)
 
-    tempfile.tempdir = str(scratch)
     impl.Popen = checked_spawn
     impl.pdfinfo_from_bytes = pdf2image.pdfinfo_from_bytes = info
     impl.convert_from_bytes = pdf2image.convert_from_bytes = convert
@@ -335,9 +380,20 @@ def child(stage: Path, run: str, journey: bool) -> None:
     plain(stage)
     need(stage.parent == ROOT / "artifacts" and re.fullmatch(r"q426-b1b-[0-9a-f]{16}", stage.name),
          "Unexpected stage")
+    need(re.fullmatch(r"labrun-[0-9a-f]{16}", run), "Invalid run identity")
+    # Bind archives and action before running any archived Python.
+    binding = read_json(stage / "binding.json")
+    receipt_path = ROOT / "receipts" / (run + "-prepared.json")
+    need(binding == {
+        "stage": stage.name, "run": run, "journey": journey,
+        "controller_sha256": digest(Path(__file__).resolve()),
+        "prepared_receipt_sha256": digest(receipt_path),
+        "lab_inventory_digest": inventory_digest(stage / "lab"),
+        "adapter_inventory_digest": inventory_digest(stage / "adapter"),
+    }, "Controller binding changed")
     c = authenticated_c1()
     lab = runpy.run_path(str(stage / "lab" / "scripts" / "lab_fixture.py"))
-    plan = read_json(ROOT / "receipts" / (run + "-prepared.json"))
+    plan = read_json(receipt_path)
     workspace, profile = ROOT / "workspaces" / run, ROOT / "profiles" / run
     def check() -> None:
         need(re.fullmatch(r"labrun-[0-9a-f]{16}", run) and
@@ -448,6 +504,12 @@ def controller(journey: bool) -> None:
                  stage / "application", stage / "adapter")
     before = [lab["inventory"](p) for p in protected]
     plan, env = lab["prepare_run"](RECIPE, RUNTIME_ID)
+    prepared = ROOT / "receipts" / (plan["run"] + "-prepared.json")
+    binding = {"stage":stage.name,"run":plan["run"],"journey":journey,
+               "controller_sha256":digest(script),"prepared_receipt_sha256":digest(prepared),
+               "lab_inventory_digest":inventory_digest(stage / "lab"),
+               "adapter_inventory_digest":inventory_digest(stage / "adapter")}
+    lab["write_new"](stage / "binding.json", binding)
     env.update(PIP_NO_INDEX="1", PIP_DISABLE_PIP_VERSION_CHECK="1",
                PIP_CONFIG_FILE=os.devnull, PYTHONDONTWRITEBYTECODE="1")
     python = RUNTIME / "Scripts" / "python.exe"
@@ -463,6 +525,8 @@ def controller(journey: bool) -> None:
             log.write(proc.stdout)
         report["child_exit"] = proc.returncode
         report["child_log_sha256"] = digest(stage / "child.log")
+        if proc.returncode != 0:
+            print("CHILD_BLOCKED_LOG=" + str(stage / "child.log"), flush=True)
         need(proc.returncode == 0, "Child blocked; retain log")
         result = read_json(stage / "child.json")
         report["child"] = result
@@ -476,7 +540,11 @@ def controller(journey: bool) -> None:
             report["protected_inventories_unchanged"] = all(
                 lab["inventory"](p) == snapshot for p, snapshot in zip(protected, before, strict=True))
             report["wheel_unchanged"] = digest(wheel) == WHEEL
-            need(report["protected_inventories_unchanged"] and report["wheel_unchanged"], "Custody mismatch")
+            report["binding_unchanged"] = read_json(stage / "binding.json") == binding and (
+                digest(prepared) == binding["prepared_receipt_sha256"] and
+                digest(script) == binding["controller_sha256"])
+            need(report["protected_inventories_unchanged"] and report["wheel_unchanged"] and
+                 report["binding_unchanged"], "Custody mismatch")
         except BaseException:
             report["status"] = "BLOCKED"
             raise
