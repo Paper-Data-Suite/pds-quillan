@@ -1,0 +1,503 @@
+"""Issue #426 B1b: authenticated lab preparation and bounded journey execution.
+
+Development candidate only; Windows x64, exact previously accepted C1 wheel.
+No production workspace, install, network, or release. The audit boundary is
+application-level, not an OS sandbox. The default run executes custody and
+guard canaries only; --journey is a separate explicitly selected lab exercise.
+"""
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+from contextlib import contextmanager
+import ctypes
+import hashlib
+import importlib.metadata as metadata
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+import secrets
+import shutil
+import stat
+import subprocess
+import sys
+import sysconfig
+import tempfile
+from typing import Any
+
+ROOT = Path("C:/Dev/PDS-Synthetic-Lab")
+REPO = Path("C:/Dev/Python/Paper-Data-Suite/pds-quillan")
+LAB_REPO = REPO.parent / "pds-synthetic-lab"
+C1_STAGE = "q427-c1-84d7d4778251edc7"
+C1_DRIVER = "00372aadc41296a9eae46da84c93eb389f7c6d4b1546d30a6292736ac69e7ca7"
+WHEEL = "a99bb482ff55c2498c29075e67df21830b74ae38070c7fd1021840eb8bd43983"
+APP_SOURCE = "f90ec4cd68ea0168f577c34b8884bf325ccd5f4c"
+APP_TREE = "81a5953b27c6e939c97f8755223b868dfda913f6"
+ADAPTER_SOURCE = "1334b620df56d7fb8f96447562525084234a200b"
+LAB_SOURCE = "eeec1bb58befee39dc1495cc094f55e6524072eb"
+LAB_ARCHIVE = "cf07e110191a597b8469dfdd6c5b39acca91546c9c249068f5dfab2779a00d10"
+RUNTIME_ID = "starter-5c27866becadceac"
+RECIPE = "quillan-recovery-15x45"
+MARKER = ".pds-synthetic-lab.json"
+PDFINFO = "8ec2033f36247092866c757137d8815ab834d228e8322c45a820a12e14002f20"
+OLD = ROOT / "artifacts" / "q427-b2-1737c7091973173c"
+RUNTIME = OLD / "candidate-runtime"
+
+
+def need(condition: object, message: str) -> None:
+    if not condition:
+        raise RuntimeError(message)
+
+
+def plain(path: Path, directory: bool = True) -> None:
+    need(path.is_absolute() and ".." not in path.parts, "Noncanonical path")
+    for entry in (*reversed(path.parents), path):
+        info = entry.lstat()
+        need(not stat.S_ISLNK(info.st_mode) and not getattr(info, "st_file_attributes", 0) & 0x400,
+             "Link or reparse point refused")
+        if entry == path and not directory:
+            need(stat.S_ISREG(info.st_mode) and info.st_nlink == 1, "Unsafe file")
+        else:
+            need(stat.S_ISDIR(info.st_mode), "Unsafe directory")
+    need(path.resolve(strict=True) == path, "Resolved identity mismatch")
+
+
+def digest(path: Path) -> str:
+    plain(path, False)
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def read_json(path: Path) -> dict[str, Any]:
+    plain(path, False)
+    value = json.loads(path.read_text(encoding="utf-8"))
+    need(isinstance(value, dict), "Expected receipt object")
+    return dict(value)
+
+
+def authenticated_c1() -> dict[str, Any]:
+    path = ROOT / "artifacts" / C1_STAGE / "driver.py"
+    need(digest(path) == C1_DRIVER, "C1 driver mismatch")
+    receipt = read_json(ROOT / "receipts" / (C1_STAGE + ".json"))
+    for key, expected in {
+        "status": "QUILLAN_427_C1_PASS", "stage": C1_STAGE, "source": APP_SOURCE,
+        "tree": APP_TREE, "wheel_sha256": WHEEL, "driver_sha256": C1_DRIVER,
+        "lab_commit": LAB_SOURCE,
+    }.items():
+        need(receipt.get(key) == expected, "C1 receipt identity mismatch: " + key)
+    for key in ("baseline_unchanged", "candidate_runtime_unchanged", "official_runtime_unchanged",
+                "prior_receipts_unchanged", "wheels_unchanged", "clones_unchanged",
+                "source_archives_unchanged", "dependency_bytes_match"):
+        need(receipt.get(key) is True, "C1 custody mismatch: " + key)
+    for label, row in receipt["checks"].items():
+        need(re.fullmatch(r"[a-z0-9_]+", label) and row["exit"] == 0, "C1 check mismatch")
+        need(digest(path.parent / (label + ".log")) == row["log_sha256"], "C1 log mismatch")
+    return runpy.run_path(str(path))
+
+
+class GuardStop(BaseException):
+    """Do not let ordinary application exception handlers swallow a refusal."""
+
+
+class MutationGuard:
+    """Lexical scope plus ordinary-file ancestry checks for audited operations."""
+
+    def __init__(self, workspace: Path, profile: Path, stage: Path, fd_path: Any):
+        self.workspace = workspace
+        self.profile = profile
+        self.read_roots = (workspace, profile, stage, Path(sys.prefix), Path(sys.base_prefix))
+        self.write_roots = (workspace, profile)
+        self.marker = workspace / MARKER
+        self.control_files = (ROOT / MARKER, ROOT / "receipts" / (workspace.name + "-prepared.json"))
+        self.fd_path = fd_path
+        self.events: Counter[str] = Counter()
+        self.refusals: list[str] = []
+        self.active = False
+        self.spawn: list[str] | None = None
+        self.spawn_cwd: Path | None = None
+
+    def deny(self, event: str) -> None:
+        self.refusals.append(event)
+        raise GuardStop(event)
+
+    def check_path(self, raw: Any, write: bool = False) -> Path:
+        if isinstance(raw, int):
+            # Anonymous pipe descriptors are opened by Popen, not arbitrary
+            # application code. File descriptors must resolve to a guarded path.
+            raw = self.fd_path(raw)
+            if raw is None:
+                self.deny("unresolved_descriptor")
+        try:
+            path = Path(os.path.abspath(os.fsdecode(raw if raw is not None else ".")))
+        except (ValueError, TypeError, OSError):
+            self.deny("uninterpretable_path")
+            raise AssertionError("unreachable")
+        roots = self.write_roots if write else self.read_roots
+        if not any(path.is_relative_to(root) for root in roots) and not (not write and path in self.control_files):
+            self.deny("outside_write_scope" if write else "outside_read_scope")
+        if write and (path == self.marker or path in roots):
+            self.deny("protected_root_or_marker")
+        # Examine only ancestors of an already allowlisted path. No link,
+        # junction, hard-linked file, device, or unexpected object is accepted.
+        for entry in (*reversed(path.parents), path):
+            try:
+                info = entry.lstat()
+            except FileNotFoundError:
+                continue
+            except OSError:
+                self.deny("ancestry_unavailable")
+            if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+                self.deny("redirected_path")
+            if not stat.S_ISDIR(info.st_mode) and not (
+                entry == path and stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+            ):
+                self.deny("unsafe_path_kind")
+        return path
+
+    def hook(self, event: str, args: tuple[Any, ...]) -> None:
+        if not self.active:
+            return
+        if event == "subprocess.Popen":
+            executable, argv, cwd, env = args
+            expected = self.spawn
+            if (expected is None or executable != expected[0] or
+                argv not in (expected, subprocess.list2cmdline(expected)) or
+                cwd != str(self.spawn_cwd) or env != os.environ.copy()):
+                self.deny("unapproved_subprocess")
+            self.events["native_spawn"] += 1
+            return
+        if event == "open":
+            raw, mode, flags = args
+            if isinstance(raw, int) and self.spawn is not None:
+                frame = sys._getframe(1)
+                while frame:
+                    if frame.f_globals.get("__name__") == "subprocess" and frame.f_code.co_name == "__init__":
+                        return
+                    frame = frame.f_back
+            mask = os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_TRUNC | os.O_EXCL
+            write = ((isinstance(mode, str) and any(c in mode for c in "wax+")) or
+                     (isinstance(flags, int) and bool(flags & mask)))
+            self.check_path(raw, write)
+            self.events["write_open" if write else "read_open"] += 1
+            return
+        if event in {"os.listdir", "os.scandir"}:
+            self.check_path(args[0])
+            return
+        if event in {"os.rename", "shutil.move", "shutil.copyfile", "shutil.copymode", "shutil.copystat"}:
+            if event == "os.rename" and any(fd not in (None, -1) for fd in args[2:]):
+                self.deny("relative_descriptor_rename")
+            self.check_path(args[0], event in {"os.rename", "shutil.move"})
+            self.check_path(args[1], True)
+            self.events[event] += 1
+            return
+        if event in {"os.mkdir", "os.remove", "os.rmdir", "os.chmod", "os.utime", "os.truncate",
+                     "tempfile.mkstemp", "tempfile.mkdtemp", "shutil.rmtree"}:
+            if event in {"os.mkdir", "os.remove", "os.rmdir", "os.chmod", "os.utime", "shutil.rmtree"}:
+                if args[-1] not in (None, -1):
+                    self.deny("relative_descriptor_mutation")
+            self.check_path(args[0], True)
+            self.events[event] += 1
+            return
+        if event in {"os.link", "os.symlink", "os.chown", "os.chdir", "os.system", "os.startfile",
+                     "os.startfile/2", "os.exec", "os.spawn", "os.posix_spawn", "os.fork",
+                     "os.putenv", "os.unsetenv", "socket.connect", "socket.bind", "socket.getaddrinfo",
+                     "winreg.CreateKey", "winreg.SetValue", "winreg.DeleteKey", "winreg.DeleteValue"}:
+            self.deny(event)
+
+
+def windows_descriptor_resolver() -> Any:
+    import msvcrt
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    get_path = kernel.GetFinalPathNameByHandleW
+    get_path.argtypes = (ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_uint32)
+    get_path.restype = ctypes.c_uint32
+
+    def resolve(fd: int) -> str | None:
+        try:
+            handle = msvcrt.get_osfhandle(fd)
+            buffer = ctypes.create_unicode_buffer(32768)
+            count = get_path(ctypes.c_void_p(handle), buffer, len(buffer), 0)
+            if not 0 < count < len(buffer):
+                return None
+            value = buffer.value
+            if value.startswith("\\\\?\\") and not value.startswith("\\\\?\\UNC\\"):
+                value = value[4:]
+            return value if Path(value).is_absolute() else None
+        except (OSError, ValueError):
+            return None
+    return resolve
+
+
+def guard_canaries(guard: MutationGuard, stage: Path) -> None:
+    path = guard.profile / "guard-canary.txt"
+    moved = guard.profile / "guard-canary-moved.txt"
+    with path.open("x", encoding="utf-8") as stream:
+        stream.write("fictional")
+    need(path.read_text(encoding="utf-8") == "fictional", "Guard positive read")
+    path.rename(moved)
+    moved.unlink()
+    for action, reason in (
+        (lambda: (stage / "forbidden.txt").open("x"), "outside_write_scope"),
+        (lambda: guard.marker.open("w"), "protected_root_or_marker"),
+        (lambda: (stage.parent / "fictional-outside-scope.txt").open("rb"), "outside_read_scope"),
+        (lambda: guard.hook("os.symlink", ("a", "b", -1)), "os.symlink"),
+        (lambda: guard.hook("subprocess.Popen", ("not-approved", [], None, {})), "unapproved_subprocess"),
+    ):
+        try:
+            action()
+        except GuardStop as exc:
+            need(str(exc) == reason, "Unexpected guard refusal")
+        else:
+            raise RuntimeError("Guard canary failed to refuse")
+    need(len(guard.refusals) == 5, "Guard refusal count")
+    guard.refusals.clear()
+    guard.events.clear()
+
+
+@contextmanager
+def pdf_scope(guard: MutationGuard, pdfinfo: Path, pdftoppm: Path):
+    """Permit only pdf2image's two reviewed tools, one-page stdout rasterization."""
+    import pdf2image
+    import pdf2image.pdf2image as impl
+
+    scratch = guard.profile / "pdf-scratch"
+    scratch.mkdir()
+    prior_temp = tempfile.tempdir
+    original = impl.Popen
+    original_info = impl.pdfinfo_from_bytes
+    original_convert = impl.convert_from_bytes
+    active = False
+
+    def checked_spawn(argv: list[str], **kwargs: Any) -> Any:
+        need(active and type(argv) is list and argv, "Unscoped PDF spawn")
+        tool = Path(argv[0])
+        need(tool in (pdfinfo, pdftoppm), "Unexpected PDF executable")
+        rest = argv[1:]
+        if tool == pdfinfo:
+            need(len(rest) == 1, "Unexpected pdfinfo options")
+            path = guard.check_path(rest[0])
+            need(path.parent == scratch and path.is_file(), "pdfinfo input not in scratch")
+        elif rest != ["-v"]:
+            # pdf2image 1.17.1 default single-page PPM to stdout: no output path.
+            need(len(rest) == 7 and rest[0:2] == ["-r", "200"] and
+                 rest[3] == "-f" and rest[5] == "-l" and rest[4] == rest[6] and
+                 re.fullmatch(r"[1-9][0-9]*", rest[4]), "Unexpected raster arguments")
+            path = guard.check_path(rest[2])
+            need(path.parent == scratch and path.is_file(), "Raster input not in scratch")
+        need(set(kwargs) <= {"env", "stdout", "stderr", "startupinfo"} and
+             kwargs.get("stdout") == subprocess.PIPE and kwargs.get("stderr") == subprocess.PIPE,
+             "Unexpected PDF subprocess options")
+        need(guard.spawn is None, "Nested PDF spawn")
+        guard.spawn, guard.spawn_cwd = argv, scratch
+        try:
+            return original(argv, executable=str(tool), cwd=str(scratch),
+                            env=os.environ.copy(), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            startupinfo=kwargs.get("startupinfo"))
+        finally:
+            guard.spawn, guard.spawn_cwd = None, None
+
+    def invoke(fn: Any, data: bytes, **kwargs: Any) -> Any:
+        nonlocal active
+        need(not active and type(data) is bytes and not any(scratch.iterdir()), "PDF scratch not fresh")
+        active = True
+        try:
+            return fn(data, poppler_path=str(pdfinfo.parent), timeout=120, **kwargs)
+        finally:
+            active = False
+            if not guard.refusals:
+                need(not any(scratch.iterdir()), "PDF scratch residue")
+
+    def info(data: bytes) -> Any:
+        return invoke(original_info, data)
+
+    def convert(data: bytes, *, first_page: int, last_page: int) -> Any:
+        need(type(first_page) is int and first_page == last_page and first_page > 0,
+             "Only one explicit physical page permitted")
+        return invoke(original_convert, data, first_page=first_page, last_page=last_page)
+
+    tempfile.tempdir = str(scratch)
+    impl.Popen = checked_spawn
+    impl.pdfinfo_from_bytes = pdf2image.pdfinfo_from_bytes = info
+    impl.convert_from_bytes = pdf2image.convert_from_bytes = convert
+    try:
+        yield info, convert, scratch
+    finally:
+        impl.Popen = original
+        impl.pdfinfo_from_bytes = pdf2image.pdfinfo_from_bytes = original_info
+        impl.convert_from_bytes = pdf2image.convert_from_bytes = original_convert
+        tempfile.tempdir = prior_temp
+
+
+def child(stage: Path, run: str, journey: bool) -> None:
+    plain(stage)
+    need(stage.parent == ROOT / "artifacts" and re.fullmatch(r"q426-b1b-[0-9a-f]{16}", stage.name),
+         "Unexpected stage")
+    c = authenticated_c1()
+    lab = runpy.run_path(str(stage / "lab" / "scripts" / "lab_fixture.py"))
+    plan = read_json(ROOT / "receipts" / (run + "-prepared.json"))
+    workspace, profile = ROOT / "workspaces" / run, ROOT / "profiles" / run
+    def check() -> None:
+        need(re.fullmatch(r"labrun-[0-9a-f]{16}", run) and
+             plan["run"] == run and plan["recipe"] == RECIPE and
+             plan["runtime_id"] == RUNTIME_ID and plan["fixture_id"] is None and
+             plan["initial_inventory"] == {} and plan["status"] == "PREPARED_NOT_EXECUTED",
+             "Not a prepared empty recipe target")
+        lab["guard"](ROOT, workspace, run, "clone")
+        need(plan["workspace"] == str(workspace) and plan["profile"] == str(profile) and
+             Path.cwd() == profile and os.environ.get("PDS_WORKSPACE_ROOT") == str(workspace),
+             "Workspace/profile mismatch")
+        for key in lab["PROFILE_KEYS"]:
+            expected = profile / key.lower()
+            plain(expected)
+            need(os.environ.get(key) == str(expected), "Profile variable mismatch")
+        need(Path(sys.prefix).resolve() == RUNTIME and sys.prefix != sys.base_prefix and
+             sys.flags.isolated and sys.flags.dont_write_bytecode and
+             sysconfig.get_platform() == "win-amd64" and sys.version_info[:3] == (3, 11, 9) and
+             not any(key in os.environ for key in ("PYTHONHOME", "PYTHONPATH")),
+             "Unexpected interpreter or import authority")
+    check()
+    need(lab["inventory"](workspace) == {}, "Recipe clone is not fresh")
+    # Exact installed module ownership and RECORD verification; no source overlay.
+    packages, _ = c["verify_measure_packages"](lab, RUNTIME, "candidate")
+    need(not any(name == "quillan" or name.startswith("quillan.") or
+                 name == "pds_core" or name.startswith("pds_core.") for name in sys.modules),
+         "Application imported before guard")
+    adapter_path = stage / "adapter" / "scripts" / "issue426_recovery_journey.py"
+    plain(adapter_path, False)
+    compile(adapter_path.read_bytes(), str(adapter_path), "exec")
+    adapter = runpy.run_path(str(adapter_path))
+    tool = shutil.which("pdfinfo.exe")
+    raster = shutil.which("pdftoppm.exe")
+    need(tool and raster, "Missing Poppler tools")
+    info_path, raster_path = Path(str(tool)).absolute(), Path(str(raster)).absolute()
+    need(info_path.parent == raster_path.parent and
+         not any(part.lower().startswith(("onedrive", "dropbox")) for part in info_path.parts) and
+         not info_path.is_relative_to(ROOT) and digest(info_path) == PDFINFO,
+         "Unexpected pdfinfo identity or raster tool family")
+    raster_sha = digest(raster_path)
+    need(metadata.version("pdf2image") == "1.17.1", "PDF wrapper version mismatch")
+    import platform
+    platform.system()  # prewarm OS version lookup before process restrictions
+    # Import reviewed optional wrapper before activating guard, but no PDS module.
+    import pdf2image  # noqa: F401
+    guard = MutationGuard(workspace, profile, stage, windows_descriptor_resolver())
+    sys.addaudithook(guard.hook)
+    guard.active = True
+    result: dict[str, Any] = {"run":run, "status":"BLOCKED", "packages":packages}
+    try:
+        guard_canaries(guard, stage)
+        with pdf_scope(guard, info_path, raster_path) as (info, convert, scratch):
+            data = c["fictional_pdf"]()
+            need(info(data)["Pages"] == 1, "PDF count canary")
+            images = convert(data, first_page=1, last_page=1)
+            need(len(images) == 1 and images[0].width > 0 and images[0].height > 0, "Raster canary")
+            need(not any(scratch.iterdir()) and not guard.refusals, "PDF canary custody")
+            from pds_core.workspace import resolve_workspace_root
+            need(resolve_workspace_root() == workspace, "Core effective root mismatch")
+            result["pdf_canary"] = {"pages":1,"images":1,"pdftoppm_sha256":raster_sha}
+            if journey:
+                scope = adapter["JourneyScope"](run, workspace, profile, RUNTIME, check,
+                    lab["inventory"], lambda p: plain(p, False))
+                result["journey"] = adapter["run_journey"](scope)
+            else:
+                need(lab["inventory"](workspace) == {}, "Preflight changed clone")
+        need(not guard.refusals, "Audited refusal")
+        result["status"] = "J1_J2_J4_CHILD_PASS" if journey else "J0_CHILD_PASS"
+    finally:
+        guard.active = False
+        result["audit_events"] = dict(guard.events)
+        result["audit_refusals"] = guard.refusals
+        result["pdf_tool_unchanged"] = digest(info_path) == PDFINFO and digest(raster_path) == raster_sha
+        result["marker_unchanged"] = read_json(workspace / MARKER) == lab["marker"]("clone", run)
+        lab["write_new"](stage / "child.json", result)
+
+
+def controller(journey: bool) -> None:
+    need(os.name == "nt" and sysconfig.get_platform() == "win-amd64" and
+         sys.flags.isolated and sys.flags.dont_write_bytecode and sys.version_info[:3] == (3, 11, 9),
+         "Use native standalone Windows x64 Python 3.11.9 -I -B")
+    plain(ROOT)
+    need(read_json(ROOT / MARKER) == {"family":"pds-synthetic-lab-v1","schema":1,"role":"lab"},
+         "Lab marker mismatch")
+    c = authenticated_c1()
+    git = shutil.which("git")
+    need(git, "Git unavailable")
+    stage = ROOT / "artifacts" / ("q426-b1b-" + secrets.token_hex(8))
+    plain(stage.parent)
+    stage.mkdir()
+    need(c["git_archive"](git, LAB_REPO, LAB_SOURCE, stage / "lab", ["scripts","manifests"]) == LAB_ARCHIVE,
+         "Lab archive mismatch")
+    lab = runpy.run_path(str(stage / "lab" / "scripts" / "lab_fixture.py"))
+    prior, wheel, prior_sha = c["prior_receipt"](lab, OLD)
+    _, r1_sha = c["prior_r1_receipt"](lab, prior, prior_sha)
+    full_sha = c["prior_full_receipt"](lab, prior, r1_sha)
+    split_sha = c["split_receipt"](lab, prior_sha, r1_sha, full_sha)
+    need(digest(wheel) == WHEEL, "Candidate wheel mismatch")
+    c["git_archive"](git, REPO, APP_SOURCE, stage / "application", ["quillan"])
+    need(c["wheel_source_comparison"](wheel, stage / "application")["exact_packaged_byte_parity"],
+         "Wheel source mismatch")
+    c["git_archive"](git, REPO, ADAPTER_SOURCE, stage / "adapter", ["scripts"])
+    script = stage / "controller.py"
+    shutil.copyfile(Path(__file__).resolve(), script)
+    baseline, _, starter = lab["R"]["registered_source"]()
+    lab["R"]["check_baseline"](baseline, starter["baseline_inventory"])
+    protected = (RUNTIME, ROOT / "runtime" / RUNTIME_ID, stage / "lab",
+                 stage / "application", stage / "adapter")
+    before = [lab["inventory"](p) for p in protected]
+    plan, env = lab["prepare_run"](RECIPE, RUNTIME_ID)
+    env.update(PIP_NO_INDEX="1", PIP_DISABLE_PIP_VERSION_CHECK="1",
+               PIP_CONFIG_FILE=os.devnull, PYTHONDONTWRITEBYTECODE="1")
+    python = RUNTIME / "Scripts" / "python.exe"
+    plain(python, False)
+    report: dict[str, Any] = {"status":"BLOCKED","stage":stage.name,"run":plan["run"],
+                             "wheel_sha256":WHEEL,"prior_split_receipt_sha256":split_sha}
+    try:
+        proc = subprocess.run([str(python), "-I", "-B", str(script), "_child", str(stage),
+                               plan["run"], "journey" if journey else "preflight"],
+                              cwd=plan["profile"], env=env, stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=3600)
+        with (stage / "child.log").open("xb") as log:
+            log.write(proc.stdout)
+        report["child_exit"] = proc.returncode
+        report["child_log_sha256"] = digest(stage / "child.log")
+        need(proc.returncode == 0, "Child blocked; retain log")
+        result = read_json(stage / "child.json")
+        report["child"] = result
+        need(result["status"] == ("J1_J2_J4_CHILD_PASS" if journey else "J0_CHILD_PASS") and
+             not result["audit_refusals"] and result["pdf_tool_unchanged"] and
+             result["marker_unchanged"], "Child receipt mismatch")
+        report["status"] = "QUILLAN_426_B1B_JOURNEY_PASS" if journey else "QUILLAN_426_B1B_J0_PASS"
+    finally:
+        try:
+            lab["R"]["check_baseline"](baseline, starter["baseline_inventory"])
+            report["protected_inventories_unchanged"] = all(
+                lab["inventory"](p) == snapshot for p, snapshot in zip(protected, before, strict=True))
+            report["wheel_unchanged"] = digest(wheel) == WHEEL
+            need(report["protected_inventories_unchanged"] and report["wheel_unchanged"], "Custody mismatch")
+        except BaseException:
+            report["status"] = "BLOCKED"
+            raise
+        finally:
+            lab["write_new"](ROOT / "receipts" / (stage.name + ".json"), report)
+            print("FINAL_STATUS=" + report["status"], flush=True)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("preflight", "journey", "_child"))
+    parser.add_argument("child_args", nargs="*")
+    args = parser.parse_args()
+    if args.action == "_child":
+        need(len(args.child_args) == 3 and args.child_args[2] in ("preflight", "journey"),
+             "Invalid child invocation")
+        child(Path(args.child_args[0]), args.child_args[1], args.child_args[2] == "journey")
+    else:
+        need(not args.child_args, "Unexpected arguments")
+        controller(args.action == "journey")
+
+
+if __name__ == "__main__":
+    main()
