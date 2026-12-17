@@ -16,6 +16,7 @@ import hashlib
 import importlib.metadata as metadata
 import importlib.util
 import json
+import ntpath
 import os
 from pathlib import Path, PureWindowsPath
 import re
@@ -322,9 +323,11 @@ class DependencyInitialization:
         self.original = os.environ.copy()
         self.live_blas: set[str] = set()
         self.path_updated = False
+        self.cv2_expected_path: str | None = None
         self.restoring_path = False
         self.events: list[str] = []
         self.dll_refusals: list[dict[str, object]] = []
+        self.cv2_exclusions: Counter[str] = Counter()
         need("PATH" in self.original and not self.BLAS_KEYS.intersection(self.original),
              "Unexpected inherited dependency environment")
         plain(self.numpy_core, False)
@@ -352,6 +355,81 @@ class DependencyInitialization:
         except (OSError, RuntimeError):
             return False
         return True
+
+    def cv2_directory(self, value: str) -> Path | None:
+        """Canonicalize only wheel-owned paths; never probe an excluded path."""
+        raw = PureWindowsPath(value)
+        runtime = PureWindowsPath(str(RUNTIME))
+        if not raw.is_absolute() or not raw.is_relative_to(runtime):
+            return None
+        parts = raw.relative_to(runtime).parts
+        depth = 0
+        for part in parts:
+            if part == "..":
+                depth -= 1
+            elif ambiguous_windows_path(part):
+                return None
+            else:
+                depth += 1
+            if depth < 0:
+                return None
+        target = Path(ntpath.normpath(value))
+        if target not in self.cv2_native_dirs or not self.dll_path(str(target)):
+            return None
+        # Only inspect the raw ancestry after establishing exact target ownership.
+        # A reparse point on a traversed prefix must not be normalized away.
+        current = RUNTIME
+        try:
+            for part in parts:
+                current = current.parent if part == ".." else current / part
+                plain(current)
+        except (OSError, RuntimeError):
+            return None
+        return target
+
+    @contextmanager
+    def cv2_loader_scope(self):
+        """Constrain OpenCV's generated loader configuration in memory only."""
+        original_add = os.add_dll_directory
+        environ_type = type(os.environ)
+        original_set = environ_type.__setitem__
+
+        def add_directory(value):
+            if not self.caller("cv2", self.cv2_loader, "bootstrap"):
+                return original_add(value)
+            target = self.cv2_directory(os.fsdecode(value))
+            if target is None:
+                self.cv2_exclusions["dll_directory"] += 1
+                # OpenCV's loader explicitly catches OSError for unavailable
+                # binary directories. Do not call the OS or probe this path.
+                raise FileNotFoundError("Unverified OpenCV binary directory excluded")
+            return original_add(str(target))
+
+        def set_environment(environ, key, value):
+            if (environ is os.environ and key.upper() == "PATH" and
+                    self.caller("cv2", self.cv2_loader, "bootstrap")):
+                original = self.original["PATH"]
+                suffix = ";" + original
+                need(isinstance(value, str) and value.endswith(suffix),
+                     "Unexpected OpenCV PATH construction")
+                approved = []
+                for part in value[:-len(suffix)].split(";"):
+                    target = self.cv2_directory(part)
+                    if target is None:
+                        self.cv2_exclusions["path_prefix"] += 1
+                    elif str(target) not in approved:
+                        approved.append(str(target))
+                self.cv2_expected_path = ";".join([*approved, original])
+                return original_set(environ, key, self.cv2_expected_path)
+            return original_set(environ, key, value)
+
+        os.add_dll_directory = add_directory
+        environ_type.__setitem__ = set_environment
+        try:
+            yield
+        finally:
+            environ_type.__setitem__ = original_set
+            os.add_dll_directory = original_add
 
     def dll_owner(self, name: str, path: Path, function: str, target: Path) -> str | None:
         """Bind a native search directory to the verified wheel and caller."""
@@ -407,17 +485,10 @@ class DependencyInitialization:
             if self.restoring_path and self.path_updated and value == original:
                 self.events.append("opencv_path_restored")
                 return True
-            if not self.path_updated and self.caller("cv2", self.cv2_loader, "bootstrap") and value is not None:
-                suffix = ";" + original
-                if not value.endswith(suffix):
-                    return False
-                prefix = value[:-len(suffix)].split(";")
-                if not prefix or not all(
-                    self.dll_path(part) and Path(part) in self.cv2_native_dirs for part in prefix
-                ):
-                    return False
+            if (not self.path_updated and self.caller("cv2", self.cv2_loader, "bootstrap") and
+                    self.cv2_expected_path is not None and value == self.cv2_expected_path):
                 self.path_updated = True
-                self.events.append("opencv_runtime_path_prefix")
+                self.events.append("opencv_verified_path_prefix")
                 return True
         return False
 
@@ -426,7 +497,8 @@ class DependencyInitialization:
         self.guard.dependency_init = self
         try:
             import numpy
-            import cv2
+            with self.cv2_loader_scope():
+                import cv2
             need(Path(numpy.__file__) == self.numpy_root / "__init__.py" and
                  Path(cv2.__file__) == self.cv2_loader, "Native loader origin mismatch")
             need(not self.live_blas, "NumPy temporary environment not restored")
@@ -437,7 +509,12 @@ class DependencyInitialization:
                 finally:
                     self.restoring_path = False
             need(os.environ.copy() == self.original, "Dependency import changed child environment")
+            # Exercise the loaded native extension after restoring PATH.
+            image = numpy.zeros((4, 5, 3), dtype=numpy.uint8)
+            gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+            need(gray.shape == (4, 5) and not gray.any(), "OpenCV native canary failed")
             return {"numpy":numpy.__version__,"opencv":cv2.__version__,
+                    "opencv_native_canary":True,"opencv_excluded_search_entries":dict(self.cv2_exclusions),
                     "events":self.events,"environment_restored":True}
         finally:
             self.guard.dependency_init = None
@@ -689,6 +766,8 @@ def child(stage: Path, run: str, action: str) -> None:
         finally:
             result["dependency_initialization_events"] = list(initializer.events)
             result["dependency_dll_refusals"] = list(initializer.dll_refusals)
+            result["opencv_excluded_search_entries"] = dict(initializer.cv2_exclusions)
+            print("OPENCV_EXCLUDED_SEARCH_ENTRIES=" + json.dumps(dict(initializer.cv2_exclusions)), flush=True)
         need(not guard.refusals and guard.dependency_init is None, "Dependency initialization guard failure")
         need(lab["inventory"](workspace) == expected_inventory, "Dependency initialization changed clone")
         print("NATIVE_DEPENDENCY_INITIALIZATION_PASS", flush=True)
