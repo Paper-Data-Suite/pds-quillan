@@ -15,7 +15,7 @@ import hashlib
 import importlib.metadata as metadata
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import re
 import runpy
 import secrets
@@ -118,6 +118,24 @@ def authenticated_c1() -> dict[str, Any]:
     return runpy.run_path(str(path))
 
 
+def ambiguous_windows_path(raw: str) -> bool:
+    """Classify raw names before Win32 abspath can turn a device into \\.\NUL."""
+    path = PureWindowsPath(raw)
+    # Check the original spelling, including relative single-component names.
+    # is_reserved() alone checks only the final component.
+    if (not raw or raw.startswith(("\\\\", "//")) or
+            (path.drive and not path.is_absolute()) or
+            (path.root and not path.drive)):
+        return True
+    components = path.parts[1:] if path.anchor else path.parts
+    return any(
+        part == ".." or PureWindowsPath(part).is_reserved() or
+        ":" in part or any(char in part for char in '<>"|?*') or
+        part.endswith((" ", ".")) or any(ord(char) < 32 for char in part)
+        for part in components
+    )
+
+
 class GuardStop(BaseException):
     """Do not let ordinary application exception handlers swallow a refusal."""
 
@@ -151,21 +169,16 @@ class MutationGuard:
             if raw is None:
                 self.deny("unresolved_descriptor")
         try:
-            requested = Path(os.fsdecode(raw if raw is not None else "."))
-            if (".." in requested.parts or (requested.drive and not requested.is_absolute()) or
-                    (requested.root and not requested.drive) or str(requested).startswith("\\\\")):
+            spelling = os.fsdecode(raw if raw is not None else ".")
+            if ambiguous_windows_path(spelling):
                 self.deny("ambiguous_windows_path")
-            path = Path(os.path.abspath(requested))
+            path = Path(os.path.abspath(spelling))
+            # Defense in depth: normalization must not introduce an alias.
+            if ambiguous_windows_path(str(path)):
+                self.deny("ambiguous_windows_path")
         except (ValueError, TypeError, OSError):
             self.deny("uninterpretable_path")
             raise AssertionError("unreachable")
-        # NTFS stream syntax and DOS device aliases must not be interpreted
-        # as ordinary descendants. Refuse ambiguous names before lstat.
-        if (path.is_reserved() or any(
-                ":" in part or any(char in part for char in "<>\"|?*") or
-                part.endswith((" ", ".")) or any(ord(char) < 32 for char in part)
-                for part in path.parts[1:])):
-            self.deny("ambiguous_windows_path")
         roots = self.write_roots if write else self.read_roots
         if not any(path.is_relative_to(root) for root in roots) and not (not write and path in self.control_files):
             self.deny("outside_write_scope" if write else "outside_read_scope")
@@ -230,7 +243,10 @@ class MutationGuard:
                 if args[-1] not in (None, -1):
                     self.deny("relative_descriptor_mutation")
             if event == "os.mkdir":
-                candidate = Path(os.path.abspath(os.fsdecode(args[0])))
+                spelling = os.fsdecode(args[0])
+                if ambiguous_windows_path(spelling):
+                    self.deny("ambiguous_windows_path")
+                candidate = Path(os.path.abspath(spelling))
                 if candidate in self.write_roots:
                     # ensure_workspace_root may call mkdir(exist_ok=True).
                     # Only an already present, ordinary exact root is allowed.
@@ -292,6 +308,10 @@ def guard_canaries(guard: MutationGuard, stage: Path) -> None:
         (lambda: guard.marker.open("w"), "protected_root_or_marker"),
         (lambda: (guard.profile / "fake.txt:stream").open("x"), "ambiguous_windows_path"),
         (lambda: (guard.profile / "NUL").open("x"), "ambiguous_windows_path"),
+        (lambda: guard.check_path(str(guard.profile / "CON.txt"), True), "ambiguous_windows_path"),
+        (lambda: guard.check_path(str(guard.profile / "AUX" / "file.txt"), True), "ambiguous_windows_path"),
+        (lambda: guard.check_path("NUL", True), "ambiguous_windows_path"),
+        (lambda: guard.check_path(str(guard.profile / "sub" / ".." / "file.txt"), True), "ambiguous_windows_path"),
         (lambda: (stage.parent / "fictional-outside-scope.txt").open("rb"), "outside_read_scope"),
         (lambda: guard.hook("os.symlink", ("a", "b", -1)), "os.symlink"),
         (lambda: guard.hook("subprocess.Popen", ("not-approved", [], None, {})), "unapproved_subprocess"),
@@ -299,10 +319,11 @@ def guard_canaries(guard: MutationGuard, stage: Path) -> None:
         try:
             action()
         except GuardStop as exc:
-            need(str(exc) == reason, "Unexpected guard refusal")
+            need(str(exc) == reason, f"Unexpected guard refusal: expected {reason}, got {exc}")
         else:
             raise RuntimeError("Guard canary failed to refuse")
-    need(len(guard.refusals) == 7, "Guard refusal count")
+    need(len(guard.refusals) == 11, "Guard refusal count")
+    print("GUARD_CANARIES_PASS=11", flush=True)
     guard.refusals.clear()
     guard.events.clear()
 
