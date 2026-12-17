@@ -150,3 +150,7 @@ and test inputs local; GitHub receives bounded aggregate receipts only.
    tag/publish using established channel, verify released hashes and fresh
    installed smoke, separately admit Suite composition under #75. No
    publication or production install during preparation.
+
+## B1 adapter implementation checkpoint
+
+The [recovery journey adapter](../scripts/issue426_recovery_journey.py) implements the first connected positive J1/J2/J4 path and a confirmation-denial/retry check. It is deliberately not standalone: the J0 authenticated controller must bind an empty marked run, verified installed candidate wheel, profile and mutation scope before execution. It preserves a local frozen route/physical-page plan, checks all 21 initial and final identities, routes 19 pages to ready-for-review and one competing occurrence to selection-needed, leaves one unassigned route, and rates one recovered learner without exporting/publishing yet. It captures the evidence viewer boundary instead of launching external software. Separate J3 negative clones, restart/menu/attention parity, J5/J6/J7 and native ARM64 remain pending. Source implementation only; no execution or qualification claim.
