@@ -8,11 +8,13 @@ six child processes on five separate marked clones.
 from __future__ import annotations
 
 import argparse
+import base64
 from collections import Counter
 from contextlib import contextmanager
 import ctypes
 import hashlib
 import importlib.metadata as metadata
+import importlib.util
 import json
 import os
 from pathlib import Path, PureWindowsPath
@@ -156,6 +158,7 @@ class MutationGuard:
         self.active = False
         self.spawn: list[str] | None = None
         self.spawn_cwd: Path | None = None
+        self.dependency_init: DependencyInitialization | None = None
 
     def deny(self, event: str) -> None:
         self.refusals.append(event)
@@ -204,6 +207,11 @@ class MutationGuard:
     def hook(self, event: str, args: tuple[Any, ...]) -> None:
         if not self.active:
             return
+        if event in {"os.putenv", "os.unsetenv", "os.add_dll_directory"}:
+            if self.dependency_init is not None and self.dependency_init.permit(event, args):
+                self.events["dependency_" + event] += 1
+                return
+            self.deny(event)
         if event == "subprocess.Popen":
             executable, argv, cwd, env = args
             expected = self.spawn
@@ -263,6 +271,141 @@ class MutationGuard:
             self.deny(event)
 
 
+def verify_dependency(distribution: str, module: str) -> tuple[Path, dict[str, Any]]:
+    """Verify installed native loader payload against the installed RECORD."""
+    dist = metadata.distribution(distribution)
+    spec = importlib.util.find_spec(module)
+    need(spec is not None and spec.origin is not None, "Missing dependency: " + distribution)
+    origin = Path(spec.origin)
+    need(origin.is_absolute() and origin.is_relative_to(RUNTIME / "Lib" / "site-packages"),
+         "Dependency origin outside candidate runtime")
+    owned: set[Path] = set()
+    checked = 0
+    for entry in dist.files or ():
+        path = Path(os.path.abspath(dist.locate_file(entry)))
+        need(path.is_relative_to(RUNTIME), "Dependency RECORD outside candidate runtime")
+        plain(path, False)
+        owned.add(path)
+        if entry.hash is not None:
+            need(entry.hash.mode == "sha256", "Unexpected dependency RECORD digest algorithm")
+            expected = base64.urlsafe_b64decode(entry.hash.value + "=" * (-len(entry.hash.value) % 4)).hex()
+            need(digest(path) == expected, "Dependency RECORD digest mismatch: " + distribution)
+            checked += 1
+    need(origin in owned and checked > 0, "Dependency loader ownership mismatch")
+    return origin, {"distribution":distribution,"version":dist.version,
+                    "record_hashes_verified":checked,"loader_sha256":digest(origin)}
+
+
+class DependencyInitialization:
+    """Narrow, temporary native-loader exception; ordinary audit stays active."""
+
+    BLAS_KEYS = frozenset({"OPENBLAS_MAIN_FREE", "GOTOBLAS_MAIN_FREE"})
+
+    def __init__(self, guard: MutationGuard, numpy_loader: Path, cv2_loader: Path):
+        self.guard = guard
+        self.numpy_root = numpy_loader.parent
+        self.numpy_core = self.numpy_root / "_core" / "__init__.py"
+        self.cv2_loader = cv2_loader
+        self.original = os.environ.copy()
+        self.live_blas: set[str] = set()
+        self.path_updated = False
+        self.restoring_path = False
+        self.events: list[str] = []
+        need("PATH" in self.original and not self.BLAS_KEYS.intersection(self.original),
+             "Unexpected inherited dependency environment")
+        plain(self.numpy_core, False)
+
+    def caller(self, name: str, path: Path, function: str | None = None) -> bool:
+        frame = sys._getframe(1)
+        while frame:
+            if (frame.f_globals.get("__name__") == name and
+                    Path(frame.f_code.co_filename) == path and
+                    (function is None or frame.f_code.co_name == function)):
+                return True
+            frame = frame.f_back
+        return False
+
+    def dll_path(self, value: str) -> bool:
+        # Only ordinary existing directories beneath the authenticated runtime.
+        # No newly granted search root, UNC, device, or redirected path.
+        if ambiguous_windows_path(value):
+            return False
+        path = Path(value)
+        if not path.is_absolute() or not path.is_relative_to(RUNTIME):
+            return False
+        try:
+            plain(path)
+        except (OSError, RuntimeError):
+            return False
+        return True
+
+    def permit(self, event: str, args: tuple[Any, ...]) -> bool:
+        if event == "os.add_dll_directory":
+            if not self.dll_path(os.fsdecode(args[0])):
+                return False
+            # NumPy's distributor initialization and OpenCV's bootstrap
+            # can register DLL directories from their verified installed trees.
+            frame = sys._getframe(1)
+            while frame:
+                name = str(frame.f_globals.get("__name__", ""))
+                path = Path(frame.f_code.co_filename)
+                if ((name.startswith("numpy.") and path.is_relative_to(self.numpy_root)) or
+                        (name == "cv2" and path == self.cv2_loader and
+                         frame.f_code.co_name == "bootstrap")):
+                    self.events.append("runtime_dll_directory")
+                    return True
+                frame = frame.f_back
+            return False
+        key = os.fsdecode(args[0])
+        value = os.fsdecode(args[1]) if event == "os.putenv" else None
+        if key in self.BLAS_KEYS and self.caller("numpy._core", self.numpy_core):
+            if event == "os.putenv" and value == "1" and key not in self.live_blas:
+                self.live_blas.add(key)
+            elif event == "os.unsetenv" and key in self.live_blas:
+                self.live_blas.remove(key)
+            else:
+                return False
+            self.events.append(event + ":" + key)
+            return True
+        if key.upper() == "PATH" and event == "os.putenv":
+            original = self.original["PATH"]
+            if self.restoring_path and self.path_updated and value == original:
+                self.events.append("opencv_path_restored")
+                return True
+            if not self.path_updated and self.caller("cv2", self.cv2_loader, "bootstrap") and value is not None:
+                suffix = ";" + original
+                if not value.endswith(suffix):
+                    return False
+                prefix = value[:-len(suffix)].split(";")
+                if not prefix or not all(self.dll_path(part) for part in prefix):
+                    return False
+                self.path_updated = True
+                self.events.append("opencv_runtime_path_prefix")
+                return True
+        return False
+
+    def initialize(self) -> dict[str, Any]:
+        need(self.guard.dependency_init is None and self.guard.active, "Dependency phase not guarded")
+        self.guard.dependency_init = self
+        try:
+            import numpy
+            import cv2
+            need(Path(numpy.__file__) == self.numpy_root / "__init__.py" and
+                 Path(cv2.__file__) == self.cv2_loader, "Native loader origin mismatch")
+            need(not self.live_blas, "NumPy temporary environment not restored")
+            if self.path_updated:
+                self.restoring_path = True
+                try:
+                    os.environ["PATH"] = self.original["PATH"]
+                finally:
+                    self.restoring_path = False
+            need(os.environ.copy() == self.original, "Dependency import changed child environment")
+            return {"numpy":numpy.__version__,"opencv":cv2.__version__,
+                    "events":self.events,"environment_restored":True}
+        finally:
+            self.guard.dependency_init = None
+
+
 def windows_descriptor_resolver() -> Any:
     import msvcrt
 
@@ -315,6 +458,9 @@ def guard_canaries(guard: MutationGuard, stage: Path) -> None:
         (lambda: (stage.parent / "fictional-outside-scope.txt").open("rb"), "outside_read_scope"),
         (lambda: guard.hook("os.symlink", ("a", "b", -1)), "os.symlink"),
         (lambda: guard.hook("subprocess.Popen", ("not-approved", [], None, {})), "unapproved_subprocess"),
+        (lambda: guard.hook("os.putenv", ("PDS_WORKSPACE_ROOT", "forbidden")), "os.putenv"),
+        (lambda: guard.hook("os.unsetenv", ("PATH",)), "os.unsetenv"),
+        (lambda: guard.hook("os.add_dll_directory", (str(guard.profile),)), "os.add_dll_directory"),
     ):
         try:
             action()
@@ -322,8 +468,8 @@ def guard_canaries(guard: MutationGuard, stage: Path) -> None:
             need(str(exc) == reason, f"Unexpected guard refusal: expected {reason}, got {exc}")
         else:
             raise RuntimeError("Guard canary failed to refuse")
-    need(len(guard.refusals) == 11, "Guard refusal count")
-    print("GUARD_CANARIES_PASS=11", flush=True)
+    need(len(guard.refusals) == 14, "Guard refusal count")
+    print("GUARD_CANARIES_PASS=14", flush=True)
     guard.refusals.clear()
     guard.events.clear()
 
@@ -458,6 +604,8 @@ def child(stage: Path, run: str, action: str) -> None:
     need(lab["inventory"](workspace) == expected_inventory, "Prepared clone state mismatch")
     # Exact installed module ownership and RECORD verification; no source overlay.
     packages, point = c["verify_measure_packages"](lab, RUNTIME, "candidate")
+    numpy_loader, numpy_record = verify_dependency("numpy", "numpy")
+    cv2_loader, cv2_record = verify_dependency("opencv-python", "cv2")
     need(not any(name == "quillan" or name.startswith("quillan.") or
                  name == "pds_core" or name.startswith("pds_core.") for name in sys.modules),
          "Application imported before guard")
@@ -491,6 +639,13 @@ def child(stage: Path, run: str, action: str) -> None:
     result: dict[str, Any] = {"run":run, "action":action, "status":"BLOCKED", "packages":packages}
     try:
         guard_canaries(guard, stage)
+        # Authenticate and exercise native dependencies in every child, including
+        # J0, before allowing application imports or workspace mutations.
+        initializer = DependencyInitialization(guard, numpy_loader, cv2_loader)
+        result["dependency_initialization"] = initializer.initialize()
+        result["native_dependency_records"] = [numpy_record, cv2_record]
+        need(not guard.refusals and guard.dependency_init is None, "Dependency initialization guard failure")
+        print("NATIVE_DEPENDENCY_INITIALIZATION_PASS", flush=True)
         if action in {"preflight","restart"}:
             guard.write_roots = (profile,)
         with pdf_scope(guard, info_path, raster_path) as (info, convert, scratch):
@@ -564,7 +719,11 @@ def controller(batch: bool) -> None:
     shutil.copyfile(Path(__file__).resolve(), script)
     baseline, _, starter = lab["R"]["registered_source"]()
     lab["R"]["check_baseline"](baseline, starter["baseline_inventory"])
-    protected = (RUNTIME, ROOT / "runtime" / RUNTIME_ID, stage / "lab",
+    prior_baseline_runtime = ROOT / "artifacts" / C1_STAGE / "baseline-runtime"
+    deps = c["non_quillan"](lab, RUNTIME / "Lib" / "site-packages")
+    need(c["non_quillan"](lab, prior_baseline_runtime / "Lib" / "site-packages") == deps,
+         "Candidate dependency bytes differ from C1 comparator")
+    protected = (RUNTIME, prior_baseline_runtime, ROOT / "runtime" / RUNTIME_ID, stage / "lab",
                  stage / "application", stage / "adapter")
     before = [lab["inventory"](p) for p in protected]
     fixture_id = c["FIXTURE"]
@@ -617,7 +776,8 @@ def controller(batch: bool) -> None:
         entry["receipt_sha256"] = digest(stage / (action + "-child.json"))
         entry["receipt"] = result
         need(result["status"] == "CHILD_PASS" and result["action"] == action and result["run"] == run and
-             not result["audit_refusals"] and result["pdf_tool_unchanged"] and result["marker_unchanged"],
+             not result["audit_refusals"] and result["pdf_tool_unchanged"] and result["marker_unchanged"] and
+             result["dependency_initialization"]["environment_restored"],
              "Child receipt mismatch")
         workspace = Path(plan["workspace"])
         snapshots[run] = lab["inventory"](workspace)
