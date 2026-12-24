@@ -19,11 +19,15 @@ historical evidence and do not retag or overwrite the published v0.10.6 artifact
   (450 files) passed. Candidate wheel SHA-256:
   `a99bb482ff55c2498c29075e67df21830b74ae38070c7fd1021840eb8bd43983`.
   This is an intermediate 0.10.6 wheel, not a published release.
-- MSI local main reconciled; Surface reconciliation and native ARM64 release
-  acceptance remain pending. Reuse exact evidence for unchanged code; qualify
+- Claw development checkout reconciled at `4731906` with Core 0.6.8.
+  Reserve the Surface for native ARM64 release checks. Reuse exact evidence for unchanged code; qualify
   actual versioned release bytes and any changed behavior separately.
 
 ## Safety boundary
+
+For routine #431 development, use [self-service synthetic fixtures](synthetic_fixtures.md).
+Quillan owns regression execution and acceptance. Lab supplies datasets.
+The following controls apply to #426 candidate qualification.
 
 All execution uses the [Synthetic Lab safety contract](https://github.com/Paper-Data-Suite/pds-synthetic-lab/blob/main/SAFETY.md).
 Use fresh marked lab clones, explicit roots, isolated profiles and candidate
@@ -48,9 +52,9 @@ No historical production replay or broad filesystem inventory is authorized.
 
 ## Release dependency and packaging audit
 
-Latest published Quillan v0.10.6 and Core v0.6.7 remain distinct from main.
-Core #256 enrollment history is merged but unreleased. Quillan #432 exposes
-a real compatibility gap in native CLI/menu roster writers; see the
+Quillan v0.10.6 remains the release baseline. Core v0.6.8 ships reviewed
+roster API v1. Its legacy writer refuses tracked roster overwrites.
+Quillan #432 still needs reviewed saves and safe paired creation. See the
 [writer audit](https://github.com/Paper-Data-Suite/pds-quillan/issues/432#issuecomment-7788394288)
 and [Core #261 coordination](https://github.com/Paper-Data-Suite/pds-core/issues/261#issuecomment-7788395054).
 Keep the current declared Core floor >=0.6.7,<0.7 during preparation. Do not
@@ -96,7 +100,7 @@ availability. Use native fixture generation, not manually fabricated
 canonical JSON where native writers exist.
 
 Build a dedicated candidate-native 21-page workload in a new marked clone
-or explicitly approved lab seed target. This is a new fictional scenario,
+or a fresh guarded synthetic seed target. This is a new fictional scenario,
 not a reconstruction of actual students. Target 19 recoverable physical pages,
 one unresolved competing selection and one unresolved route (21 distinct
 failure/physical-page identities); freeze the actual identities, intended
