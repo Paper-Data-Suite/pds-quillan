@@ -92,8 +92,9 @@ not need to exist until a workflow has a reason to create it.
 
 The canonical active class roster uses the shared `pds-core` roster contract.
 Core's shared Workspace & Classroom Management menu owns roster browsing,
-import and guarded individual enrollment changes. Existing direct Quillan
-roster commands remain available. Required columns are `class_id`, `student_id`,
+import and guarded individual enrollment changes. Direct Quillan roster commands support
+inspection and dry runs. Native saves remain disabled pending #432 verification.
+See the [CLI contract](cli_contract.md) for confirmation and recovery behavior. Required columns are `class_id`, `student_id`,
 `last_name`, `first_name`, and `period`; optional columns are preserved.
 Leading-zero student IDs remain strings. Core requires reviewed confirmation
 before a write; cancelling a proposal does not commit it.

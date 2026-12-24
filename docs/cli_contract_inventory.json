@@ -3068,8 +3068,8 @@
         "roster"
       ],
       "aliases": [],
-      "short_help": "Create, show, validate, and modify canonical class rosters.",
-      "description": "Manage canonical shared class rosters non-interactively. Student IDs are strings and leading zeros are preserved.",
+      "short_help": "Inspect rosters and preview edits. Use Home option 3 to save.",
+      "description": "Preview changes with --dry-run. Native saves pending qualification. Student IDs are strings and leading zeros are preserved.",
       "arguments": [],
       "mutex_groups": []
     },
@@ -3080,7 +3080,7 @@
         "create"
       ],
       "aliases": [],
-      "short_help": "Create a canonical roster and class metadata from a validated CSV.",
+      "short_help": "Validate a CSV with --dry-run. Use Home option 3 for creation.",
       "description": "",
       "arguments": [
         {
@@ -3120,7 +3120,7 @@
           "required": false,
           "choices": [],
           "default": false,
-          "help": "Replace both existing roster.csv and class.json; requires --yes.",
+          "help": "Unsupported. Quillan refuses paired overwrites.",
           "mutex_group": null
         },
         {
@@ -3130,7 +3130,7 @@
           "required": false,
           "choices": [],
           "default": false,
-          "help": "Confirm the validated write.",
+          "help": "Reserved for reviewed saves. Currently disabled.",
           "mutex_group": 1
         },
         {
@@ -3274,7 +3274,7 @@
           "required": false,
           "choices": [],
           "default": false,
-          "help": "Confirm the validated write.",
+          "help": "Reserved for reviewed saves. Currently disabled.",
           "mutex_group": 1
         },
         {
@@ -3372,7 +3372,7 @@
           "required": false,
           "choices": [],
           "default": false,
-          "help": "Confirm the validated write.",
+          "help": "Reserved for reviewed saves. Currently disabled.",
           "mutex_group": 1
         },
         {
@@ -3400,7 +3400,7 @@
         "remove-student"
       ],
       "aliases": [],
-      "short_help": "Remove one student only from the active roster.csv.",
+      "short_help": "Review removal from the active roster.",
       "description": "Remove a student only from the active roster. Historical evidence and all other class/module data are retained.",
       "arguments": [
         {
@@ -3430,7 +3430,7 @@
           "required": false,
           "choices": [],
           "default": false,
-          "help": "Confirm the validated write.",
+          "help": "Reserved for reviewed saves. Currently disabled.",
           "mutex_group": 1
         },
         {

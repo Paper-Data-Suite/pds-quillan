@@ -1178,9 +1178,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     roster_parser = subparsers.add_parser(
         "roster",
-        help="Create, show, validate, and modify canonical class rosters.",
+        help="Inspect rosters and preview edits. Use Home option 3 to save.",
         description=(
-            "Manage canonical shared class rosters non-interactively. Student IDs "
+            "Preview changes with --dry-run. Native saves pending qualification. Student IDs "
             "are strings and leading zeros are preserved."
         ),
     )
@@ -1189,7 +1189,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     roster_create_parser = roster_subparsers.add_parser(
         "create",
-        help="Create a canonical roster and class metadata from a validated CSV.",
+        help="Validate a CSV with --dry-run. Use Home option 3 for creation.",
     )
     roster_create_parser.add_argument("class_id", help="Canonical class identifier.")
     roster_create_parser.add_argument(
@@ -1202,7 +1202,7 @@ def build_parser() -> argparse.ArgumentParser:
     roster_create_parser.add_argument(
         "--overwrite",
         action="store_true",
-        help="Replace both existing roster.csv and class.json; requires --yes.",
+        help="Unsupported. Quillan refuses paired overwrites.",
     )
     _add_write_confirmation(roster_create_parser)
     roster_create_parser.set_defaults(handler=handle_roster_create)
@@ -1255,7 +1255,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     roster_remove_parser = roster_subparsers.add_parser(
         "remove-student",
-        help="Remove one student only from the active roster.csv.",
+        help="Review removal from the active roster.",
         description=(
             "Remove a student only from the active roster. Historical evidence and "
             "all other class/module data are retained."
@@ -2005,7 +2005,9 @@ def _print_parser_help(
 def _add_write_confirmation(parser: argparse.ArgumentParser) -> None:
     confirmation = parser.add_mutually_exclusive_group()
     confirmation.add_argument(
-        "--yes", action="store_true", help="Confirm the validated write."
+        "--yes",
+        action="store_true",
+        help="Reserved for reviewed saves. Currently disabled.",
     )
     confirmation.add_argument(
         "--dry-run", action="store_true", help="Validate and report without writing."

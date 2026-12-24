@@ -431,12 +431,12 @@ quillan feedback mark-composed <class_id> <assignment_id> <student_id> --yes
 quillan comments list [--profile-id <profile_id>] [--writing-type <type>] [--standard-id <standard_id>] [--rating-value <number>]
 quillan comments show <comment_set_id>
 quillan comments create <comment_set_id> --profile-id <profile_id> --writing-type <type> --standard-id <standard_id> --label <label> --text <text> [--purpose <purpose>] [--rating-values <number,...>] [--teacher-tags <tag,...>]
-quillan roster create <class_id> --input <roster.csv> [--school-year YYYY-YYYY] [--overwrite] (--yes | --dry-run)
+quillan roster create <class_id> --input <roster.csv> [--school-year YYYY-YYYY] --dry-run
 quillan roster show <class_id>
 quillan roster validate <class_id>
-quillan roster add-student <class_id> --student-id <student_id> --last-name <name> --first-name <name> --period <period> [--field <column=value> ...] (--yes | --dry-run)
-quillan roster update-student <class_id> <student_id> [--last-name <name>] [--first-name <name>] [--period <period>] [--field <column=value> ...] (--yes | --dry-run)
-quillan roster remove-student <class_id> <student_id> (--yes | --dry-run)
+quillan roster add-student <class_id> --student-id <student_id> --last-name <name> --first-name <name> --period <period> [--field <column=value> ...] --dry-run
+quillan roster update-student <class_id> <student_id> [--last-name <name>] [--first-name <name>] [--period <period>] [--field <column=value> ...] --dry-run
+quillan roster remove-student <class_id> <student_id> --dry-run
 quillan printable-responses generate <class_id> <assignment_id> [--pages-per-student N] [--overwrite] (--yes | --dry-run)
 quillan route-scan <source-image-or-pdf-or-folder>
 quillan list-scan-review [--include-resolved] [--limit N] [--class-id <class_id>] [--assignment-id <assignment_id>] [--failure-category <category>]
@@ -901,24 +901,17 @@ menu. The other commands remain direct and non-interactive.
 The `roster` namespace manages canonical shared roster artifacts under
 `classes/<class_id>/`. All commands resolve the active Paper Data Suite
 workspace through PDS Core; Quillan has no separate roster workspace setting.
-Direct roster commands never enter the menu or prompt with `input()`.
+Home option 3 provides shared classroom administration. Direct Quillan
+writes are disabled pending #432 installed and mixed-version verification.
+Read-only commands and previews remain available. Scripts that pass `--yes`
+for a roster edit must handle a nonzero exit. No fallback write is attempted.
 
-`roster create` loads `--input` through the shared roster CSV loader. The CSV
-must contain `class_id`, `student_id`, `last_name`, `first_name`, and `period`,
-with at least one valid row. Its class ID must exactly match the positional
-class ID. The validated roster is written through the shared canonical writer,
-not copied byte-for-byte. Student IDs remain strings, so leading zeros are
-preserved. Optional columns, their order, blank values, and row order are also
-preserved.
-
-Creation uses an explicit valid `--school-year` when supplied, otherwise the
-workspace's active school year. If neither exists, creation fails with guidance
-and writes nothing. A confirmed creation writes exactly the paired canonical
-artifacts `classes/<class_id>/roster.csv` and
-`classes/<class_id>/class.json`. If either target already exists, replacement
-requires both `--overwrite` and `--yes`; the paired plan is fully validated
-before writing. A failed new paired write removes artifacts newly created by
-that operation.
+`roster create --dry-run` validates the CSV and class ID, preserves string IDs
+and optional column order, and checks an explicit school year or the active year.
+Quillan refuses paired creation and `--overwrite` before writing either file.
+Use the shared menu to create a class and then review its first roster import.
+If only one class file exists, inspect that state first. Quillan never deletes
+a competing file or rolls back a partial pair.
 
 `roster show` and `roster validate` are read-only. Both load the canonical CSV
 through PDS Core. Show displays every required and optional column, the student
@@ -928,12 +921,24 @@ traceback. Validate also checks canonical folder identity and any existing
 metadata. Missing metadata remains valid for older class folders, while invalid
 existing metadata makes validation fail.
 
-`add-student`, `update-student`, and `remove-student` construct a new immutable
-roster through shared PDS Core mutation functions and replace only
-`classes/<class_id>/roster.csv` after `--yes`. They never modify `class.json`.
-Add appends a student; update preserves both row position and the positional
-student ID as stable identity; remove affects only the active roster and cannot
-remove its final student.
+`add-student`, `update-student` and `remove-student` preview changes to an
+existing class. An update preserves the student ID and row position. Removal
+cannot remove the final student. No command replaces class metadata.
+A validation-only dry run can succeed without an eligible Core review.
+The diagnostic explicitly states when saving is unavailable.
+
+For #432 synthetic testing only, the reviewed writer requires Core v1, both
+class files, an active matching year and coherent or unestablished history.
+A CLI write request requires `--yes` and then an exact in-process `CONFIRM`.
+The staged editor requires `SAVE`. Both display ordered current and proposed
+rows and columns, history status and whether the proposal would write.
+Keep the review stream private. Any other response or EOF cancels publication.
+The editor compares the opening state with the save review. Core revalidates
+the reviewed class, workspace, year and proposal under coordination. A tracked
+save updates history. No baseline is established implicitly. Resolve mixed
+additions and removals separately after checking identity. On uncertainty,
+inspect class and enrollment recovery in a fresh session before any further
+action. Never replay a save automatically.
 
 Optional values use repeatable `--field column=value` arguments. Only columns
 already present in the roster's optional schema are allowed. Required columns,
@@ -941,10 +946,9 @@ unknown columns, and duplicate keys fail. Add fills omitted optional values
 with blank strings. Update retains omitted values, while `--field name=` clears
 that value. These commands cannot add CSV columns.
 
-Every roster write requires exactly one of `--yes` or `--dry-run`. Omitting
-both fails without prompting or writing. Dry runs perform normal validation,
+Use `--dry-run` for preview. Omitting both confirmation flags fails without writing. Dry runs perform normal validation,
 show the target and resulting count, and create no directories or files.
-Active-roster removal does not traverse or delete class metadata, assignments,
+Active-roster removal does not delete class metadata, assignments,
 submission manifests, reviews, scans, printable PDFs, evidence, notes,
 observations, ratings, feedback, exports, reports, historical results, or other
 module data.

@@ -187,8 +187,9 @@ class creation, roster import and individual enrollment edits, and existing
 Standards profile membership use Core's guarded review/confirmation services.
 Old Home option 4 points to option 3; Help (5) and Notes (6) remain stable.
 After returning, Quillan reloads context and clears stale selections.
-Use the existing direct CLI for scripted administration; no academic records
-are automatically rewritten. See [workspace lifecycle](docs/workspace_lifecycle.md).
+Use Home option 3 for class creation, first import and edits. Direct Quillan
+roster writes are disabled pending #432 verification. Read-only commands and
+`--dry-run` remain available. See [workspace lifecycle](docs/workspace_lifecycle.md).
 
 ### Notes & Tasks (current development, Issue #424)
 

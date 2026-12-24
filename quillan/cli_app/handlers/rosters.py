@@ -1,4 +1,4 @@
-"""Direct, non-interactive canonical roster command handlers."""
+"""Canonical roster commands with guarded, in-process confirmation."""
 
 from __future__ import annotations
 
@@ -18,9 +18,8 @@ from quillan.roster_management import (
     plan_remove_student,
     plan_roster_creation,
     plan_update_student,
-    write_roster_creation,
-    write_roster_mutation,
 )
+from quillan.roster_review import PAIR_REFUSAL, confirm_change, review_change
 from quillan.roster_workflows import format_roster_for_display
 from quillan.cli_app.output import workspace_relative_display
 
@@ -56,9 +55,8 @@ def _fields_label(student_fields: Mapping[str, str]) -> str:
     return ", ".join(f"{key}={value}" for key, value in fields.items())
 
 
-def _print_creation(plan: RosterCreationPlan, *, dry_run: bool) -> None:
-    title = "Roster creation dry run:" if dry_run else "Created canonical roster:"
-    print(title)
+def _print_creation(plan: RosterCreationPlan) -> None:
+    print("Roster creation dry run:")
     print(f"Class ID: {plan.roster.class_id}")
     print(f"Source CSV: {plan.source_path}")
     print(f"School year: {plan.metadata.school_year}")
@@ -76,17 +74,13 @@ def _print_creation(plan: RosterCreationPlan, *, dry_run: bool) -> None:
         f"{workspace_relative_display(plan.metadata_path, plan.workspace_root)}"
     )
     print(f"Existing target: {'yes' if plan.target_exists else 'no'}")
-    if dry_run:
-        print("No files were written.")
+    print("No files were written.")
 
 
 def handle_roster_create(args: argparse.Namespace) -> int:
-    """Plan and optionally create a canonical roster/metadata pair."""
-    if args.overwrite and not args.yes:
-        return _error(ValueError("--overwrite requires --yes."))
-    confirmation_error = _confirmation_error(args)
-    if confirmation_error is not None:
-        return confirmation_error
+    """Validate CSV input without publishing a class pair."""
+    if args.overwrite or not args.dry_run:
+        return _error(ValueError(PAIR_REFUSAL))
     try:
         plan = plan_roster_creation(
             resolve_workspace_root(),
@@ -94,16 +88,7 @@ def handle_roster_create(args: argparse.Namespace) -> int:
             args.input,
             school_year=args.school_year,
         )
-        if args.dry_run:
-            _print_creation(plan, dry_run=True)
-            return 0
-        if plan.target_exists and not args.overwrite:
-            raise ValueError(
-                "canonical roster or class metadata already exists; "
-                "use --overwrite --yes."
-            )
-        write_roster_creation(plan, overwrite=args.overwrite)
-        _print_creation(plan, dry_run=False)
+        _print_creation(plan)
         return 0
     except (OSError, ValueError, RosterError, WorkspaceRootError) as error:
         return _error(error)
@@ -173,11 +158,28 @@ def _print_mutation(plan: RosterMutationPlan, *, dry_run: bool) -> None:
 
 
 def _finish_mutation(args: argparse.Namespace, plan: RosterMutationPlan) -> int:
-    if args.dry_run:
+    try:
+        review = review_change(plan.workspace_root, plan.original, plan.roster)
+    except ValueError as error:
+        if not args.dry_run:
+            raise
         _print_mutation(plan, dry_run=True)
+        print(f"Validation only. Save unavailable: {error}", file=sys.stderr)
         return 0
-    write_roster_mutation(plan)
-    _print_mutation(plan, dry_run=False)
+    outcome = confirm_change(
+        review,
+        plan.roster,
+        resolve_workspace_root,
+        word="CONFIRM",
+        dry_run=args.dry_run,
+    )
+    if outcome == "cancelled":
+        print("Cancelled. No files were written.")
+        return 1
+    if outcome == "no_change":
+        print("No changes. No roster update was needed.")
+        return 0
+    _print_mutation(plan, dry_run=args.dry_run)
     return 0
 
 
@@ -222,7 +224,7 @@ def handle_roster_update_student(args: argparse.Namespace) -> int:
 
 
 _REMOVAL_BOUNDARY = (
-    "Active-roster removal changes only roster.csv. It does not delete class "
+    "Removal preserves established enrollment history. It does not delete class "
     "metadata, assignments, submission manifests, review records, routed scans, "
     "source scans, printable PDFs, evidence files, teacher notes, observations, "
     "ratings, feedback, exports, reports, historical results, or other module data."
@@ -230,7 +232,7 @@ _REMOVAL_BOUNDARY = (
 
 
 def handle_roster_remove_student(args: argparse.Namespace) -> int:
-    """Plan and optionally remove one student only from active roster.csv."""
+    """Review active membership removal without deleting evidence."""
     confirmation_error = _confirmation_error(args)
     if confirmation_error is not None:
         return confirmation_error

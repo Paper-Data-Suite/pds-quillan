@@ -54,7 +54,9 @@ No historical production replay or broad filesystem inventory is authorized.
 
 Quillan v0.10.6 remains the release baseline. Core v0.6.8 ships reviewed
 roster API v1. Its legacy writer refuses tracked roster overwrites.
-Quillan #432 still needs reviewed saves and safe paired creation. See the
+Quillan #432 now refuses paired publication and exercises reviewed saves in
+synthetic tests. Keep native writes disabled until installed, native and mixed-version
+checks support activation. Qualify any activation change on its exact bytes. See the
 [writer audit](https://github.com/Paper-Data-Suite/pds-quillan/issues/432#issuecomment-7788394288)
 and [Core #261 coordination](https://github.com/Paper-Data-Suite/pds-core/issues/261#issuecomment-7788395054).
 Keep the current declared Core floor >=0.6.7,<0.7 during preparation. Do not

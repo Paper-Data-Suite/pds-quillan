@@ -13,9 +13,8 @@ from pds_core.class_metadata import (
     class_metadata_path,
     create_class_metadata,
     load_class_metadata_for_class,
-    write_class_metadata_for_class,
 )
-from pds_core.classes import class_folder, load_class_roster, write_class_roster
+from pds_core.classes import class_folder, load_class_roster
 from pds_core.identifiers import validate_identifier
 from pds_core.rosters import (
     ROSTER_REQUIRED_COLUMNS,
@@ -215,38 +214,10 @@ def write_roster_creation(
     *,
     overwrite: bool = False,
 ) -> tuple[Path, Path]:
-    """Write a validated roster/metadata pair and clean up newly created halves."""
-    roster_existed = plan.roster_path.exists()
-    metadata_existed = plan.metadata_path.exists()
-    class_dir_existed = plan.roster_path.parent.exists()
-    if (roster_existed or metadata_existed) and not overwrite:
-        raise ValueError(
-            "canonical roster or class metadata already exists; use --overwrite --yes."
-        )
-    try:
-        roster_path = write_class_roster(
-            plan.workspace_root, plan.roster, overwrite=overwrite
-        )
-        metadata_path = write_class_metadata_for_class(
-            plan.workspace_root, plan.metadata, overwrite=overwrite
-        )
-    except Exception:
-        if not roster_existed:
-            plan.roster_path.unlink(missing_ok=True)
-        if not metadata_existed:
-            plan.metadata_path.unlink(missing_ok=True)
-        if not class_dir_existed:
-            _remove_new_empty_class_directories(plan)
-        raise
-    return roster_path, metadata_path
+    """Refuse pair publication before creating or deleting either file."""
+    from quillan.roster_review import PAIR_REFUSAL
 
-
-def _remove_new_empty_class_directories(plan: RosterCreationPlan) -> None:
-    class_dir = plan.roster_path.parent
-    try:
-        class_dir.rmdir()
-    except OSError:
-        pass
+    raise ValueError(PAIR_REFUSAL)
 
 
 def load_canonical_roster(
@@ -368,8 +339,3 @@ def plan_remove_student(
         existing,
         "remove",
     )
-
-
-def write_roster_mutation(plan: RosterMutationPlan) -> Path:
-    """Replace only canonical roster.csv for a validated mutation."""
-    return write_class_roster(plan.workspace_root, plan.roster, overwrite=True)

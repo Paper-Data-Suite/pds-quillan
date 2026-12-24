@@ -17,9 +17,7 @@ from pds_core.classes import (
     ClassFolder,
     list_class_folders,
     load_class_roster,
-    write_class_roster,
 )
-from pds_core.identifiers import IdentifierValidationError, validate_identifier
 from pds_core.rosters import (
     Roster,
     RosterError,
@@ -27,15 +25,10 @@ from pds_core.rosters import (
     StudentRecord,
     load_roster,
 )
-from pds_core.routes import class_roster_path
-from pds_core.school_years import (
-    SchoolYearStateError,
-    SchoolYearValidationError,
-    get_active_school_year,
-    validate_school_year,
-)
 from pds_core.workspace import WorkspaceRootError, resolve_workspace_root
 
+from quillan import roster_review
+from quillan.roster_review import PAIR_REFUSAL, confirm_change, review_change
 from quillan.roster_management import (
     add_student_to_roster,
     optional_roster_columns as managed_optional_roster_columns,
@@ -89,9 +82,7 @@ def format_roster_for_display(
         if metadata_path is None
         else Path(metadata_path)
     )
-    columns = tuple(
-        column for column in roster.columns if column != "class_id"
-    )
+    columns = tuple(column for column in roster.columns if column != "class_id")
     rows = [
         {
             "student_id": student.student_id,
@@ -148,7 +139,7 @@ def create_class_roster(
     school_year: str,
     overwrite: bool = False,
 ) -> tuple[Roster, Path, ClassMetadata, Path]:
-    """Create and write validated roster and metadata artifacts."""
+    """Validate legacy input and refuse unsupported paired publication."""
     plan = plan_roster_creation_from_values(
         workspace_root, class_id, students, school_year=school_year
     )
@@ -206,29 +197,6 @@ def _load_optional_class_metadata(
         return load_class_metadata_for_class(workspace_root, class_id), None
     except ClassMetadataError as error:
         return None, error
-
-
-def _prompt_school_year(workspace_root: Path) -> str | None:
-    try:
-        active_school_year = get_active_school_year(workspace_root)
-    except SchoolYearStateError as error:
-        print(f"Warning: could not read active school year: {error}")
-        active_school_year = None
-
-    if active_school_year is not None:
-        print(f"Active school year: {active_school_year}")
-        use_active = input("Use this school year for the class roster? [Y/n]: ")
-        if use_active.strip().casefold() not in {"n", "no"}:
-            return active_school_year
-    else:
-        print("No active school year is open for this workspace.")
-
-    entered = input("School year for this roster (YYYY-YYYY): ").strip()
-    try:
-        return validate_school_year(entered)
-    except SchoolYearValidationError as error:
-        print(f"Error: {error}")
-        return None
 
 
 def _prompt_class_folder(
@@ -398,95 +366,9 @@ def _print_roster_edit_dashboard(
 
 
 def prompt_create_roster() -> int:
-    """Create a canonical shared class roster from teacher prompts."""
-    from quillan.menu import print_menu_header
-
-    print_menu_header("Create Class Roster")
-    class_label = input("Class name or label: ").strip()
-    if not class_label:
-        print("Error: class name or label is required.")
-        return 1
-
-    suggestion = suggest_class_id(class_label)
-    if suggestion:
-        print(f"Suggested class_id: {suggestion}")
-        class_id = input(
-            "Press Enter to accept, or type a different class_id: "
-        ).strip() or suggestion
-    else:
-        class_id = input("Enter class_id: ").strip()
-
-    try:
-        validate_identifier(class_id, "class_id")
-    except IdentifierValidationError as error:
-        print(f"Error: {error}")
-        return 1
-
-    workspace_root = _workspace_root()
-    if workspace_root is None:
-        return 1
-    school_year = _prompt_school_year(workspace_root)
-    if school_year is None:
-        return 1
-    output_path = class_roster_path(workspace_root, class_id)
-    output_metadata_path = class_metadata_path(workspace_root, class_id)
-    overwrite = False
-    if output_path.exists() or output_metadata_path.exists():
-        if output_path.exists():
-            print(f"Roster already exists for class '{class_id}':")
-            print(output_path)
-        if output_metadata_path.exists():
-            if output_path.exists():
-                print()
-            print("Class metadata already exists:")
-            print(output_metadata_path)
-        confirmation = input(
-            "Type OVERWRITE to replace the roster and class metadata: "
-        ).strip()
-        if confirmation != "OVERWRITE":
-            print("Canceled: existing roster and class metadata were not changed.")
-            return 1
-        overwrite = True
-
-    period = _prompt_required("period")
-    students: list[dict[str, str]] = []
-    print()
-    print("Enter students one at a time.")
-    while True:
-        print(f"Student #{len(students) + 1}:")
-        student_id = input("  student_id (blank when finished): ").strip()
-        if not student_id:
-            if not students:
-                print("  Error: at least one student is required.")
-                continue
-            break
-        last_name = _prompt_required("last_name")
-        first_name = _prompt_required("first_name")
-        students.append(
-            {
-                "student_id": student_id,
-                "last_name": last_name,
-                "first_name": first_name,
-                "period": period,
-            }
-        )
-        print(f"  Staged: {student_id} - {last_name}, {first_name}")
-
-    try:
-        roster, saved_path, _metadata, saved_metadata_path = create_class_roster(
-            workspace_root,
-            class_id,
-            students,
-            school_year=school_year,
-            overwrite=overwrite,
-        )
-    except (RosterError, ClassMetadataError, SchoolYearValidationError) as error:
-        print_roster_validation_error(error)
-        return 1
-    print(f"Created roster with {len(roster.students)} students:")
-    print(saved_path)
-    print(f"Created class metadata: {saved_metadata_path}")
-    return 0
+    """Refer class setup to the shared classroom workflow."""
+    print(PAIR_REFUSAL)
+    return 1
 
 
 def prompt_view_roster() -> int:
@@ -541,8 +423,19 @@ def prompt_edit_class_roster() -> int:
         folder.class_id,
     )
 
+    original = staged_roster
+    try:
+        opening = review_change(workspace_root, original, original)
+    except (ValueError, OSError, RosterError) as error:
+        # Preserve viewing and discard navigation for legacy or partial classes.
+        opening = None
+        blocked = str(error)
     dirty = False
     last_status: str | None = None
+    if opening is None:
+        last_status = f"Save unavailable: {blocked}"
+    elif not roster_review.WRITES_ENABLED:
+        last_status = "Preview only. Use Home option 3 to save roster changes."
     from quillan.menu_navigation import (
         NavigationChoice,
         QuitQuillan,
@@ -624,21 +517,33 @@ def prompt_edit_class_roster() -> int:
                     print("No changes to save.")
                     return 0
                 _print_roster_action_header("Save Roster Changes")
-                print(f"Class ID: {staged_roster.class_id}")
-                print(f"Student count: {len(staged_roster.students)}")
-                print()
-                confirmation = input(
-                    "Type SAVE to write staged changes: "
-                ).strip()
-                if confirmation != "SAVE":
+                try:
+                    if opening is None:
+                        raise ValueError(blocked)
+                    if resolve_workspace_root() != workspace_root:
+                        raise ValueError("Workspace changed. Reopen the class.")
+                    review = review_change(workspace_root, original, staged_roster)
+                    if (review.baseline, review.witness) != (
+                        opening.baseline,
+                        opening.witness,
+                    ):
+                        raise ValueError(
+                            "Class changed during editing. Reopen the class."
+                        )
+                    outcome = confirm_change(
+                        review, staged_roster, resolve_workspace_root, word="SAVE"
+                    )
+                except (ValueError, OSError, RosterError, WorkspaceRootError) as error:
+                    print_roster_validation_error(error)
+                    return 1
+                if outcome == "cancelled":
                     last_status = "save not confirmed"
                     continue
-                saved_path = write_class_roster(
-                    workspace_root,
-                    staged_roster,
-                    overwrite=True,
+                print(
+                    "No changes to save."
+                    if outcome == "no_change"
+                    else f"Saved roster: {folder.roster_path}"
                 )
-                print(f"Saved roster: {saved_path}")
                 return 0
             elif choice == "6":
                 if dirty:
@@ -686,10 +591,7 @@ def _print_roster_validation_summary(
     print(f"Student count: {len(roster.students)}")
     print("First students:")
     for student in roster.students[:5]:
-        print(
-            f"  {student.student_id}: "
-            f"{student.last_name}, {student.first_name}"
-        )
+        print(f"  {student.student_id}: {student.last_name}, {student.first_name}")
 
 
 def prompt_validate_roster() -> int:
@@ -781,7 +683,7 @@ def launch_roster_menu() -> int:
         while True:
             clear_screen()
             print_menu_header("Roster Management")
-            print("1. Create class roster")
+            print("1. Create class roster (instructions)")
             print("2. View class roster")
             print("3. Edit class roster")
             print("4. Validate class roster")

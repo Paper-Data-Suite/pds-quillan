@@ -8,7 +8,6 @@ from pathlib import Path
 
 from pds_core.class_metadata import (
     create_class_metadata,
-    load_class_metadata_for_class,
     write_class_metadata_for_class,
 )
 from pds_core.classes import load_class_roster, write_class_roster
@@ -71,156 +70,31 @@ def _inputs(
     return prompts
 
 
-def test_create_class_roster_uses_canonical_path_and_preserves_zero_id(
-    tmp_path: Path,
+def test_native_pair_creation_refuses_even_for_valid_input(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="Home option 3"):
+        workflows.create_class_roster(
+            tmp_path,
+            "english_12_p3",
+            [
+                {
+                    "student_id": "0007",
+                    "last_name": "Synthetic",
+                    "first_name": "Jordan",
+                    "period": "3",
+                }
+            ],
+            school_year="2026-2027",
+        )
+    assert not (tmp_path / "classes").exists()
+
+
+def test_prompt_create_redirects_before_collecting_rows(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    roster, path, metadata, metadata_path = workflows.create_class_roster(
-        tmp_path,
-        "english_12_p3",
-        [
-            {
-                "student_id": "0007",
-                "last_name": "Synthetic",
-                "first_name": "Jordan",
-                "period": "3",
-            }
-        ],
-        school_year="2026-2027",
-    )
-
-    assert path == tmp_path / "classes" / "english_12_p3" / "roster.csv"
-    assert metadata_path == tmp_path / "classes" / "english_12_p3" / "class.json"
-    assert metadata.school_year == "2026-2027"
-    assert roster.students[0].student_id == "0007"
-    assert load_class_roster(tmp_path, "english_12_p3").students[0].student_id == "0007"
-    assert load_class_metadata_for_class(
-        tmp_path,
-        "english_12_p3",
-    ).school_year == "2026-2027"
-
-
-def test_prompt_create_roster_writes_canonical_roster_and_preserves_zero_id(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(workflows, "resolve_workspace_root", lambda: tmp_path)
-    _inputs(
-        monkeypatch,
-        [
-            "English 10 Period 2",
-            "",
-            "2026-2027",
-            "2",
-            "0008",
-            "Synthetic",
-            "Riley",
-            "",
-        ],
-    )
-
-    assert workflows.prompt_create_roster() == 0
-
-    class_id = "english_10_period_2"
-    roster_path = tmp_path / "classes" / class_id / "roster.csv"
-    metadata_path = tmp_path / "classes" / class_id / "class.json"
-    assert roster_path.is_file()
-    assert metadata_path.is_file()
-
-    roster = load_class_roster(tmp_path, class_id)
-    assert roster.class_id == class_id
-    assert len(roster.students) == 1
-    assert roster.students[0].student_id == "0008"
-    assert roster.students[0].last_name == "Synthetic"
-    assert roster.students[0].first_name == "Riley"
-    assert roster.students[0].period == "2"
-    assert load_class_metadata_for_class(tmp_path, class_id).school_year == "2026-2027"
-
-
-def test_prompt_create_roster_accepts_active_school_year(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    open_school_year(
-        tmp_path,
-        "2026-2027",
-        opened_at=datetime.now(timezone.utc),
-    )
-    monkeypatch.setattr(workflows, "resolve_workspace_root", lambda: tmp_path)
-    _inputs(
-        monkeypatch,
-        [
-            "English 10 Period 2",
-            "",
-            "",
-            "2",
-            "0008",
-            "Synthetic",
-            "Riley",
-            "",
-        ],
-    )
-
-    assert workflows.prompt_create_roster() == 0
-
-    assert load_class_metadata_for_class(
-        tmp_path,
-        "english_10_period_2",
-    ).school_year == "2026-2027"
-
-
-def test_prompt_create_roster_can_override_active_school_year(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    open_school_year(
-        tmp_path,
-        "2026-2027",
-        opened_at=datetime.now(timezone.utc),
-    )
-    monkeypatch.setattr(workflows, "resolve_workspace_root", lambda: tmp_path)
-    _inputs(
-        monkeypatch,
-        [
-            "English 10 Period 2",
-            "",
-            "n",
-            "2027-2028",
-            "2",
-            "0008",
-            "Synthetic",
-            "Riley",
-            "",
-        ],
-    )
-
-    assert workflows.prompt_create_roster() == 0
-
-    assert load_class_metadata_for_class(
-        tmp_path,
-        "english_10_period_2",
-    ).school_year == "2027-2028"
-
-
-@pytest.mark.parametrize("school_year", ["2026", "2026-26", "2026-2028"])
-def test_prompt_create_roster_rejects_invalid_school_year_without_writing(
-    school_year: str,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(workflows, "resolve_workspace_root", lambda: tmp_path)
-    _inputs(
-        monkeypatch,
-        [
-            "English 10 Period 2",
-            "",
-            school_year,
-        ],
-    )
-
+    prompts = _inputs(monkeypatch, [])
     assert workflows.prompt_create_roster() == 1
-    class_dir = tmp_path / "classes" / "english_10_period_2"
-    assert not (class_dir / "roster.csv").exists()
-    assert not (class_dir / "class.json").exists()
+    assert "Home option 3" in capsys.readouterr().out
+    assert not prompts
 
 
 def test_prompt_create_roster_does_not_overwrite_without_confirmation(
@@ -256,7 +130,9 @@ def test_prompt_create_roster_decline_overwrite_preserves_metadata(
     )
     write_class_metadata_for_class(tmp_path, metadata)
     original_roster = load_class_roster(tmp_path, "synthetic_class")
-    original_metadata = (tmp_path / "classes" / "synthetic_class" / "class.json").read_text(
+    original_metadata = (
+        tmp_path / "classes" / "synthetic_class" / "class.json"
+    ).read_text(
         encoding="utf-8",
     )
     monkeypatch.setattr(workflows, "resolve_workspace_root", lambda: tmp_path)
@@ -272,9 +148,9 @@ def test_prompt_create_roster_decline_overwrite_preserves_metadata(
 
     assert workflows.prompt_create_roster() == 1
     assert load_class_roster(tmp_path, "synthetic_class") == original_roster
-    assert (
-        tmp_path / "classes" / "synthetic_class" / "class.json"
-    ).read_text(encoding="utf-8") == original_metadata
+    assert (tmp_path / "classes" / "synthetic_class" / "class.json").read_text(
+        encoding="utf-8"
+    ) == original_metadata
 
 
 def test_format_roster_includes_required_and_optional_columns() -> None:
@@ -284,7 +160,9 @@ def test_format_roster_includes_required_and_optional_columns() -> None:
     )
 
     assert "School year: not set" in output
-    assert f"Class metadata path: {Path('classes/synthetic_class/class.json')}" in output
+    assert (
+        f"Class metadata path: {Path('classes/synthetic_class/class.json')}" in output
+    )
     assert "Student count: 2" in output
     assert "student_id" in output
     assert "last_name" in output
@@ -555,6 +433,9 @@ def test_edit_save_requires_confirmation_then_writes(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    pytest.importorskip("pds_core.reviewed_roster")
+    monkeypatch.setattr("quillan.roster_review.WRITES_ENABLED", True)
+    open_school_year(tmp_path, "2026-2027", opened_at=datetime.now(timezone.utc))
     write_class_roster(tmp_path, _roster())
     metadata = create_class_metadata(
         "synthetic_class",
