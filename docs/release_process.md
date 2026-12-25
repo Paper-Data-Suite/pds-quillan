@@ -1,6 +1,6 @@
-# Quillan 0.11.0 candidate verification (#426)
+# Quillan 0.11.0 release verification (#426)
 
-Use the [consolidated plan](issue426_consolidated_release_plan.md). Keep Suite 0.2.0 installations on their admitted versions. Do not deploy this candidate.
+Use the [consolidated plan](issue426_consolidated_release_plan.md). Keep Suite 0.2.0 installations on their admitted versions. Operational deployment requires separate approval.
 
 ## Boundary
 

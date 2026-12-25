@@ -143,7 +143,7 @@ def validate_release_identity() -> None:
 
     changelog = _read(Path("CHANGELOG.md"))
     headings = (
-        "## 0.11.0 - Unreleased",
+        "## 0.11.0 - 2026-12-25",
         "## 0.10.6 - 2026-10-08",
         "## 0.10.5 - 2026-10-03",
         "## 0.10.4 - 2026-10-01",
@@ -153,12 +153,12 @@ def validate_release_identity() -> None:
     )
     if any(heading not in changelog for heading in headings):
         raise ReleaseCompatibilityError(
-            "changelog must preserve v0.11.0 candidate and released patch history"
+            "changelog must preserve v0.11.0 release and released patch history"
         )
     indexes = tuple(changelog.index(heading) for heading in headings)
     if indexes != tuple(sorted(indexes)):
         raise ReleaseCompatibilityError(
-            "v0.11.0 candidate changelog entry must precede released history"
+            "v0.11.0 release changelog entry must precede released history"
         )
 
 

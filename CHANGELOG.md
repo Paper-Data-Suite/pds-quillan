@@ -6,7 +6,7 @@ Quillan is in early pre-1.0 development. Package versions describe the
 installable project state; GitHub issues and milestones may be used for
 planning and do not by themselves represent releases.
 
-## 0.11.0 - Unreleased
+## 0.11.0 - 2026-12-25
 
 - Require `pds-core>=0.6.8,<0.7` for reviewed classroom operations and protection
   against legacy writes to classes with enrollment history.

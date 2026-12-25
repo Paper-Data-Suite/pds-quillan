@@ -1,7 +1,7 @@
 # Quillan 0.11.0 candidate review for #426
 
-**Preparation approved. Stable publication and deployment remain on hold.** Continue standalone
-qualification with Quillan roster writes disabled. The last published
+**Standalone publication authorized on 2026-12-25. Deployment remains on hold.** Continue standalone
+qualification with Quillan roster writes disabled. The previous published
 Quillan is 0.10.6. This record supplements the
 [consolidated plan](issue426_consolidated_release_plan.md).
 

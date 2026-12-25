@@ -76,7 +76,7 @@ world languages, arts/humanities, and interdisciplinary writing tasks.
 
 ## Current Status
 
-Quillan 0.11.0 is an unreleased candidate for #426. The published v0.10.6 wheel remains unchanged. It declares the stable Core 0.6.5 reader contract independently of the Quillan package version. It adds Core 0.6.5 reader-contract metadata, completed #419 scan recovery, coherent
+Quillan 0.11.0 is the standalone release for #426. Suite-managed installations must remain on their admitted versions pending Suite #75. The published v0.10.6 wheel remains unchanged. It declares the stable Core 0.6.5 reader contract independently of the Quillan package version. It adds Core 0.6.5 reader-contract metadata, completed #419 scan recovery, coherent
 assignment-local reporting and streamlined review continuation/navigation while
 keeping the active workflow standards-based:
 
@@ -512,12 +512,12 @@ powershell -ExecutionPolicy Bypass `
 The equivalent `PDS_CORE_WHEEL` environment variable may be used instead of
 `-PdsCoreWheel`; an explicit parameter takes precedence. The isolated validation
 checks package metadata, editable and noneditable installation, installed import
-origins, CLI availability, and workspace side effects. The v0.11.0 candidate runtime is PDS2-only and uses module-qualified storage throughout.
+origins, CLI availability, and workspace side effects. The v0.11.0 runtime is PDS2-only and uses module-qualified storage throughout.
 
-The current compatibility gate builds one development Quillan 0.11.0 wheel/sdist pair,
+The current compatibility gate builds one Quillan 0.11.0 wheel/sdist pair,
 authenticates released Core 0.6.8, and executes installed reader-contract,
 publication lifecycle and Issue #419 recovery acceptance in one isolated
-environment. Source CI is run once, without historical multi-Core matrices.
+environment. Source validation runs locally, without historical multi-Core matrices.
 These checks never grant release authorization or make reader metadata a
 consumer authorization decision.
 

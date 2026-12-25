@@ -1,6 +1,6 @@
 # Issue #426 — consolidated release preparation and qualification
 
-Quillan 0.11.0 is an unreleased development candidate. Publication requires separate approval.
+Standalone publication of Quillan 0.11.0 was authorized on 2026-12-25. The following plan records the qualification process. Deployment remains separate.
 This plan supersedes the intermediate v0.10.6 short gate for #426. Preserve
 historical evidence and do not retag or overwrite the published v0.10.6 artifact.
 
