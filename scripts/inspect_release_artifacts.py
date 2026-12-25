@@ -15,9 +15,10 @@ import zipfile
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 
-EXPECTED_VERSION = "0.10.6"
+EXPECTED_VERSION = "0.11.0"
 REQUIRED_PACKAGE_FILES = {
     "quillan/pds_module.py",
+    "quillan/roster_review.py",
     "quillan/pds_publication.py",
     "quillan/pds_operations.py",
     "quillan/attention_provider.py",
@@ -125,7 +126,7 @@ def _metadata_contract(raw: str) -> dict[str, object]:
     assert core_requirement.marker is None, core_requirement
     assert not core_requirement.extras, core_requirement
     assert {str(value) for value in core_requirement.specifier} == {
-        ">=0.6.7",
+        ">=0.6.8",
         "<0.7",
     }, core_requirement
     pdf_requirements = [

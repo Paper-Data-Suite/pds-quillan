@@ -1,4 +1,4 @@
-"""Verify current Quillan source compatibility, including the Core 0.6.7 floor."""
+"""Verify current Quillan source compatibility, including the Core 0.6.8 floor."""
 
 from __future__ import annotations
 
@@ -25,14 +25,15 @@ from quillan.pds_operations import get_module_operations_profile
 from quillan.pds_publication import get_publication_producer_profile
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-RELEASE_VERSION = "0.10.6"
+RELEASE_VERSION = "0.11.0"
+# Historical evidence below starts at the last standalone reporting review.
 PREVIOUS_RELEASE_VERSION = "0.10.5"
 PRIOR_RELEASE_VERSION = "0.10.4"
 SECOND_PRIOR_RELEASE_VERSION = "0.10.3"
 THIRD_PRIOR_RELEASE_VERSION = "0.10.2"
 FOURTH_PRIOR_RELEASE_VERSION = "0.10.1"
 BASE_RELEASE_VERSION = "0.10.0"
-EXPECTED_CORE_SPECIFIER = SpecifierSet(">=0.6.7,<0.7")
+EXPECTED_CORE_SPECIFIER = SpecifierSet(">=0.6.8,<0.7")
 EXPECTED_CAPABILITIES = frozenset({"standards_ratings"})
 EXPECTED_ARTIFACT_KINDS = frozenset(
     {"student_work", "feedback_pdf", "feedback_markdown"}
@@ -92,7 +93,7 @@ HISTORICAL_BASE_RELEASE_FILES = (
 
 
 class ReleaseCompatibilityError(RuntimeError):
-    """Raised when the v0.10.5 patch-release boundary is inconsistent."""
+    """Raised when the candidate or historical evidence is inconsistent."""
 
 
 def _read(relative: Path) -> str:
@@ -114,14 +115,14 @@ def validate_release_identity() -> None:
     project = tomllib.loads(_read(Path("pyproject.toml")))["project"]
     if project.get("name") != "quillan" or __version__ != RELEASE_VERSION:
         raise ReleaseCompatibilityError(
-            "distribution/runtime version must be quillan 0.10.6"
+            "distribution/runtime version must be quillan 0.11.0"
         )
 
     for relative in ACTIVE_VERSION_FILES:
         text = _read(relative)
         if RELEASE_VERSION not in text:
             raise ReleaseCompatibilityError(
-                f"active release surface lacks 0.10.6: {relative}"
+                f"active release surface lacks 0.11.0: {relative}"
             )
 
     historical = (
@@ -142,7 +143,8 @@ def validate_release_identity() -> None:
 
     changelog = _read(Path("CHANGELOG.md"))
     headings = (
-        "## 0.10.6 - Unreleased",
+        "## 0.11.0 - Unreleased",
+        "## 0.10.6 - 2026-10-08",
         "## 0.10.5 - 2026-10-03",
         "## 0.10.4 - 2026-10-01",
         "## 0.10.3 - 2026-09-25",
@@ -151,12 +153,12 @@ def validate_release_identity() -> None:
     )
     if any(heading not in changelog for heading in headings):
         raise ReleaseCompatibilityError(
-            "changelog must preserve v0.10.6 candidate and released patch history"
+            "changelog must preserve v0.11.0 candidate and released patch history"
         )
     indexes = tuple(changelog.index(heading) for heading in headings)
     if indexes != tuple(sorted(indexes)):
         raise ReleaseCompatibilityError(
-            "v0.10.6 candidate changelog entry must precede released history"
+            "v0.11.0 candidate changelog entry must precede released history"
         )
 
 
@@ -168,7 +170,7 @@ def validate_core_and_sibling_dependencies() -> None:
     )
     if len(core) != 1 or core[0].specifier != EXPECTED_CORE_SPECIFIER:
         raise ReleaseCompatibilityError(
-            "Quillan must require exactly pds-core>=0.6.7,<0.7"
+            "Quillan must require exactly pds-core>=0.6.8,<0.7"
         )
     if core[0].url is not None or core[0].marker is not None or core[0].extras:
         raise ReleaseCompatibilityError(
@@ -302,6 +304,10 @@ def validate_reader_and_artifact_boundaries() -> None:
 
 
 def validate_release_compatibility() -> None:
+    from quillan import roster_review
+
+    if roster_review.WRITES_ENABLED is not False:
+        raise ReleaseCompatibilityError("Native roster writes require separate #432 qualification")
     validate_release_identity()
     validate_core_and_sibling_dependencies()
     validate_sibling_import_isolation()
@@ -321,7 +327,7 @@ def main() -> int:
     ) as error:
         print(f"Release compatibility audit failed: {error}")
         return 1
-    print("Quillan v0.10.6 compatibility: PASS")
+    print("Quillan v0.11.0 compatibility: PASS")
     return 0
 
 

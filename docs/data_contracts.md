@@ -2,7 +2,7 @@
 
 Current Core 0.6.5 reader binding: `quillan_academic_result_reader_v1` for `quillan_academic_result_manifest_v1`. Manifest serialization and consumer-neutral reader behavior are unchanged.
 
-Quillan v0.10.6 requires `pds-core>=0.6.7,<0.7` in the current development source pending #426. The published v0.10.6 wheel retains its original >=0.6.5,<0.7 range. Current compatibility qualification uses the exact authenticated Core 0.6.7 endpoint; the reader and academic data contracts are unchanged.
+Quillan v0.11.0 requires `pds-core>=0.6.8,<0.7` in the current development source pending #426. The published v0.10.6 wheel retains its original >=0.6.5,<0.7 range. Current compatibility qualification uses the exact authenticated Core 0.6.8 endpoint; the reader and academic data contracts are unchanged.
 This dependency floor preserves routing contract `"1"`, PDS2 payloads,
 route-registration schema `"1"`, and the existing Quillan producer contracts. The
 Core dependency itself does not create Academic Work Registration, Academic Period,
@@ -116,14 +116,14 @@ those source schemas.
 Quillan stores structured evidence and teacher review data in local files under
 the teacher-selected Paper Data Suite workspace.
 
-The active v0.10.6 review model is standards-based:
+The active v0.11.0 review model is standards-based:
 
 ```text
 student evidence -> review unit -> Focus Standard -> teacher judgment -> feedback/reporting
 ```
 
 The old generic tag, comment-bank, rubric, and criterion-score runtime model
-has been removed. This index documents the active v0.10.6 contracts.
+has been removed. This index documents the active v0.11.0 contracts.
 
 The assignment-level resubmission inbox is a non-persistent projection over
 canonical observations, manifests, review timestamps, and export metadata. See

@@ -30,10 +30,10 @@ def test_issue416_harness_remains_historical_and_not_an_active_release_gate() ->
     assert "verify_installed_issue416_scan_paths.py" not in candidate
     assert "Core 0.6.4" in historical
 
-def test_new_candidate_authenticates_current_core_067() -> None:
+def test_new_candidate_authenticates_current_core_068() -> None:
     candidate = (ROOT / "scripts/validate_release_candidate.ps1").read_text(encoding="utf-8")
-    assert "$PdsCore067Wheel" in candidate
-    assert "'--core-version', '0.6.7'" in candidate
+    assert "$PdsCore068Wheel" in candidate
+    assert "'--core-version', '0.6.8'" in candidate
 
 def test_issue416_historical_evidence_keeps_original_candidate_identity() -> None:
     historical = (ROOT / "docs/v0.10.4_installed_scan_path_acceptance.md").read_text(encoding="utf-8")

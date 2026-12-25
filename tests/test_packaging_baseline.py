@@ -28,13 +28,13 @@ def test_runtime_declares_one_ordinary_core_requirement() -> None:
         for value in dependencies
         if canonicalize_name(Requirement(value).name) == "pds-core"
     ]
-    assert core_values == ["pds-core>=0.6.7,<0.7"]
+    assert core_values == ["pds-core>=0.6.8,<0.7"]
 
     requirement = Requirement(core_values[0])
     assert canonicalize_name(requirement.name) == "pds-core"
     assert requirement.url is None
-    assert {str(value) for value in requirement.specifier} == {">=0.6.7", "<0.7"}
-    assert Version("0.6.7") in requirement.specifier
+    assert {str(value) for value in requirement.specifier} == {">=0.6.8", "<0.7"}
+    assert Version("0.6.8") in requirement.specifier
     assert Version("0.6.6") not in requirement.specifier
     assert Version("0.6.5") not in requirement.specifier
     assert Version("0.6.4") not in requirement.specifier

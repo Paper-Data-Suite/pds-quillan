@@ -5,14 +5,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_candidate_validator_builds_once_and_qualifies_core_067() -> None:
+def test_candidate_validator_builds_once_and_qualifies_core_068() -> None:
     source = (ROOT / "scripts/validate_release_candidate.ps1").read_text(encoding="utf-8")
-    assert "$PdsCore067Wheel" in source
+    assert "$PdsCore068Wheel" in source
     assert "$PdsCore062Wheel" not in source
     assert "$PdsCore063Wheel" not in source
     assert "$PdsCore064Wheel" not in source
-    assert "quillan-0.10.6-py3-none-any.whl" in source
-    assert "quillan-0.10.6.tar.gz" in source
+    assert "quillan-0.11.0-py3-none-any.whl" in source
+    assert "quillan-0.11.0.tar.gz" in source
     assert "verify_installed_issue421_reader_contract.py" in source
     assert "verify_installed_issue419_recovery.py" in source
     assert source.count("Build exact release wheel and sdist") == 1
@@ -55,4 +55,4 @@ def test_candidate_validator_reuses_full_ci_gate() -> None:
 def test_candidate_has_one_source_isolated_venv() -> None:
     source = (ROOT / "scripts/validate_release_candidate.ps1").read_text(encoding="utf-8")
     assert "New-Item -ItemType Directory -Path $Artifacts, $Outside" in source
-    assert "'--core-version', '0.6.7'" in source
+    assert "'--core-version', '0.6.8'" in source

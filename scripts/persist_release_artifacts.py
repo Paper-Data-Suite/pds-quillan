@@ -12,8 +12,8 @@ from typing import Final
 
 
 ARTIFACT_NAMES: Final = (
-    "quillan-0.10.6-py3-none-any.whl",
-    "quillan-0.10.6.tar.gz",
+    "quillan-0.11.0-py3-none-any.whl",
+    "quillan-0.11.0.tar.gz",
 )
 
 

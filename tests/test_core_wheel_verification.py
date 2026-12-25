@@ -71,7 +71,7 @@ def _matching_contract(
 
 
 def test_known_contracts_pin_exact_released_assets() -> None:
-    assert tuple(sorted(CORE_WHEEL_CONTRACTS)) == ("0.6.0", "0.6.2", "0.6.3", "0.6.4", "0.6.5", "0.6.7")
+    assert tuple(sorted(CORE_WHEEL_CONTRACTS)) == ("0.6.0", "0.6.2", "0.6.3", "0.6.4", "0.6.5", "0.6.7", "0.6.8")
 
     historical = known_core_wheel_contract("0.6.0")
     assert historical.filename == AUTHORITATIVE_CORE_FILENAME
@@ -104,6 +104,10 @@ def test_known_contracts_pin_exact_released_assets() -> None:
         "f2e6cc3ce38683a9eb574782a6f61369be0f237ed4d19dd3e6a3fd55596dd0dd"
     )
     assert teacher_experience.version == "0.6.7"
+    stable = known_core_wheel_contract("0.6.8")
+    assert stable.filename == "pds_core-0.6.8-py3-none-any.whl"
+    assert stable.version == "0.6.8"
+    assert stable.sha256 == "b4fb914d4feb224a7f3c0a8e9f9f99a5049cd89354a4c0560a7a29a48f78549e"
 
 
 def test_unknown_release_contract_is_rejected() -> None:
@@ -111,7 +115,7 @@ def test_unknown_release_contract_is_rejected() -> None:
         known_core_wheel_contract("0.6.1")
 
 
-@pytest.mark.parametrize("version", ("0.6.0", "0.6.2", "0.6.3", "0.6.4", "0.6.5", "0.6.7"))
+@pytest.mark.parametrize("version", ("0.6.0", "0.6.2", "0.6.3", "0.6.4", "0.6.5", "0.6.7", "0.6.8"))
 def test_correct_metadata_and_hash_contract_is_accepted(
     tmp_path: Path,
     version: str,
@@ -200,7 +204,7 @@ def _installed_identity(
     )
 
 
-@pytest.mark.parametrize("version", ("0.6.0", "0.6.2", "0.6.3", "0.6.4", "0.6.5", "0.6.7"))
+@pytest.mark.parametrize("version", ("0.6.0", "0.6.2", "0.6.3", "0.6.4", "0.6.5", "0.6.7", "0.6.8"))
 def test_installed_identity_accepts_explicit_selected_release(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

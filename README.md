@@ -42,7 +42,7 @@ a workspace, publish records, expose a reader, or change routing behavior.
 Operational interoperability is discovered independently through
 `paper_data_suite.module_operations`, with
 `quillan = quillan.pds_operations:get_module_operations_profile`. Quillan
-requires `pds-core>=0.6.7,<0.7` in current development for the Core teacher-experience interfaces (#424). The released v0.10.6 reader declaration originated in Core 0.6.5; operations originated in Core 0.6.2.
+requires `pds-core>=0.6.8,<0.7` in current development for the reviewed roster and legacy writer protections (#432). The released v0.10.6 reader declaration originated in Core 0.6.5; operations originated in Core 0.6.2.
 The v1 profile exposes independent read-only attention and readiness providers.
 Attention aggregates current Quillan-owned workflow projections; readiness
 answers whether the supplied workspace/class context is structurally usable.
@@ -76,7 +76,7 @@ world languages, arts/humanities, and interdisciplinary writing tasks.
 
 ## Current Status
 
-The development source retains version 0.10.6 pending the consolidated release (#426); the published v0.10.6 wheel is not changed by this work. It declares the stable Core 0.6.5 reader contract independently of the Quillan package version. It adds Core 0.6.5 reader-contract metadata, completed #419 scan recovery, coherent
+Quillan 0.11.0 is an unreleased candidate for #426. The published v0.10.6 wheel remains unchanged. It declares the stable Core 0.6.5 reader contract independently of the Quillan package version. It adds Core 0.6.5 reader-contract metadata, completed #419 scan recovery, coherent
 assignment-local reporting and streamlined review continuation/navigation while
 keeping the active workflow standards-based:
 
@@ -193,7 +193,7 @@ roster writes are disabled pending #432 verification. Read-only commands and
 
 ### Notes & Tasks (current development, Issue #424)
 
-Core 0.6.7 provides workspace-wide Notes & Tasks. Open Home option 6 or enter
+Core 0.6.8 provides workspace-wide Notes & Tasks. Open Home option 6 or enter
 `:notes` at an enabled interactive choice: Home, Review Student Work, Assignment
 Review Actions, Selected Student Review (all three evidence states), Recover
 Retained Scan Pages, Resolve Scan Review Items, and All Active Scan Problems.
@@ -488,14 +488,14 @@ development extras:
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-python -m pip install "C:\path\to\pds_core-0.6.7-py3-none-any.whl"
+python -m pip install "C:\path\to\pds_core-0.6.8-py3-none-any.whl"
 python -m pip install -e ".[dev]"
 python -m pip check
 ```
 
 When normal dependency resolution is unavailable, install a verified compatible
 PDS Core wheel first. Pip then confirms that wheel satisfies Quillan's declared
-`pds-core>=0.6.7,<0.7` runtime dependency. A sibling Core checkout is not required,
+`pds-core>=0.6.8,<0.7` runtime dependency. A sibling Core checkout is not required,
 and no neighboring Core source path is used. `requirements-dev.txt` is a
 convenience wrapper around `.[dev]` and may be used instead of the direct
 editable-install command.
@@ -506,16 +506,16 @@ To validate clean editable and noneditable installations, run:
 powershell -ExecutionPolicy Bypass `
     -File .\scripts\validate_development_install.ps1 `
     -Python .\.venv\Scripts\python.exe `
-    -PdsCoreWheel "C:\path\to\pds_core-0.6.7-py3-none-any.whl"
+    -PdsCoreWheel "C:\path\to\pds_core-0.6.8-py3-none-any.whl"
 ```
 
 The equivalent `PDS_CORE_WHEEL` environment variable may be used instead of
 `-PdsCoreWheel`; an explicit parameter takes precedence. The isolated validation
 checks package metadata, editable and noneditable installation, installed import
-origins, CLI availability, and workspace side effects. The v0.10.6 candidate runtime is PDS2-only and uses module-qualified storage throughout.
+origins, CLI availability, and workspace side effects. The v0.11.0 candidate runtime is PDS2-only and uses module-qualified storage throughout.
 
-The current compatibility gate builds one development Quillan 0.10.6 wheel/sdist pair,
-authenticates released Core 0.6.7, and executes installed reader-contract,
+The current compatibility gate builds one development Quillan 0.11.0 wheel/sdist pair,
+authenticates released Core 0.6.8, and executes installed reader-contract,
 publication lifecycle and Issue #419 recovery acceptance in one isolated
 environment. Source CI is run once, without historical multi-Core matrices.
 These checks never grant release authorization or make reader metadata a

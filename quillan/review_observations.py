@@ -411,7 +411,8 @@ def _load_or_create_review(context: dict[str, Any], created_at: str) -> dict[str
 def _load_existing_review(context: dict[str, Any]) -> dict[str, Any]:
     if context["review"] is None:
         raise ReviewObservationError("Review units must be defined before recording observations.")
-    return copy.deepcopy(context["review"])
+    review: dict[str, Any] = copy.deepcopy(context["review"])
+    return review
 
 
 def _write_review(context: dict[str, Any], review: dict[str, Any]) -> None:

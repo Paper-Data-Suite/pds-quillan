@@ -13,7 +13,7 @@ def test_release_compatibility_passes_current_tree() -> None:
 
 
 def test_release_version_and_historical_boundaries_are_exact() -> None:
-    assert compatibility.RELEASE_VERSION == "0.10.6"
+    assert compatibility.RELEASE_VERSION == "0.11.0"
     assert compatibility.PREVIOUS_RELEASE_VERSION == "0.10.5"
     assert compatibility.PRIOR_RELEASE_VERSION == "0.10.4"
     assert compatibility.SECOND_PRIOR_RELEASE_VERSION == "0.10.3"
@@ -30,7 +30,7 @@ def test_release_version_and_historical_boundaries_are_exact() -> None:
         Path("docs/physical_acceptance_v0.10.0.md"),
     )
 
-def test_active_release_surfaces_name_v0106() -> None:
+def test_active_release_surfaces_name_v0110() -> None:
     for relative in compatibility.ACTIVE_VERSION_FILES:
         assert compatibility.RELEASE_VERSION in compatibility._read(relative)
 
@@ -66,7 +66,8 @@ def test_historical_release_files_remain_identified() -> None:
 
 def test_core_floor_and_upper_bound_are_exact() -> None:
     specifier = compatibility.EXPECTED_CORE_SPECIFIER
-    assert "0.6.7" in specifier
+    assert "0.6.8" in specifier
+    assert "0.6.7" not in specifier
     assert "0.6.6" not in specifier
     assert "0.6.5" not in specifier
     assert "0.6.4" not in specifier
@@ -97,3 +98,11 @@ def test_sibling_import_audit_rejects_runtime_import(
 
 def test_operations_profile_is_part_of_release_boundary() -> None:
     compatibility.validate_routing_publication_and_operations_profiles()
+
+
+def test_candidate_rejects_unqualified_roster_activation(monkeypatch: pytest.MonkeyPatch) -> None:
+    from quillan import roster_review
+
+    monkeypatch.setattr(roster_review, "WRITES_ENABLED", True)
+    with pytest.raises(compatibility.ReleaseCompatibilityError, match="#432"):
+        compatibility.validate_release_compatibility()

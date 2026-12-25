@@ -1,6 +1,6 @@
 # Issue #426 — consolidated release preparation and qualification
 
-Status: preparation only; not release authorization. Proposed version 0.11.0.
+Quillan 0.11.0 is an unreleased development candidate. Publication requires separate approval.
 This plan supersedes the intermediate v0.10.6 short gate for #426. Preserve
 historical evidence and do not retag or overwrite the published v0.10.6 artifact.
 
@@ -43,7 +43,7 @@ authorization. Retain receipts and failure evidence in the lab.
 
 The existing [intermediate validator](../scripts/validate_release_candidate.ps1)
 constructs ordinary OS temporary directories, inherits most of the caller's
-environment, hard-codes 0.10.6 and Core 0.6.7, and omits the complete #426
+environment and omits the complete #426
 workflow. **Do not run it as the #426 release qualification.** Its helpers
 are reusable only after source review and explicit guarded lab binding.
 Do not run audit_issue423_recovery.py with an omitted workspace or point it
@@ -59,15 +59,18 @@ synthetic tests. Keep native writes disabled until installed, native and mixed-v
 checks support activation. Qualify any activation change on its exact bytes. See the
 [writer audit](https://github.com/Paper-Data-Suite/pds-quillan/issues/432#issuecomment-7788394288)
 and [Core #261 coordination](https://github.com/Paper-Data-Suite/pds-core/issues/261#issuecomment-7788395054).
-Keep the current declared Core floor >=0.6.7,<0.7 during preparation. Do not
-freeze the next version or minimum dependency until #432/#261/#258 and
-[Suite #75](https://github.com/Paper-Data-Suite/pds-paper-data-suite/issues/75)
-are explicitly dispositioned. No new sibling runtime dependencies or
-publication vocabulary implied. Preserve PDS2 routing, public manifest/reader
-v1, routing/publication/operations entry points, and owner boundaries.
+The development candidate requires `pds-core>=0.6.8,<0.7`. Core 0.6.8
+supplies the reviewed roster API and Notes behavior used in these checks.
+Keep native roster writes off and use Home option 3 for Core classroom
+administration. Reject legacy paired writes. The Claw focused run at
+`e579a88` passed 230 tests and seven subtests with one Windows symlink
+privilege skip. This predates the candidate version change.
+Suite 0.2.0 pins a different Core version. Keep existing installations intact
+pending [Suite #75](https://github.com/Paper-Data-Suite/pds-paper-data-suite/issues/75).
+Preserve PDS2 routing, public manifest/reader v1 and existing entry points.
+No migration or new sibling runtime dependency is authorized.
 
-Version change inventory (source reviewed, not a completed repository-wide
-version migration):
+Review this inventory again at final freeze.
 
 | Surface | At final version freeze |
 | --- | --- |
@@ -117,7 +120,7 @@ do not treat blank paper as actual student writing.
 
 | Stage | Driver/source reuse | Required readback and refusal |
 | --- | --- | --- |
-| J0 custody | Lab guard/prepared receipt; exact wheel provenance from #427 | Explicit root and profile, no fallback, sealed seed unchanged; before inventory and native dependency identity |
+| J0 custody | Fresh marked synthetic target, verified installed candidate and Core wheel | Explicit root and profile, no fallback, sealed seed unchanged; before inventory and native dependency identity |
 | J1 issue and retain | scripts/run_installed_acceptance.py native packet generation and routing; 15x45 native seed approach | 21 distinct physical keys, retained bytes/hash and registration target match; no unsupported route inferred |
 | J2 recover and reconcile | scripts/verify_installed_issue419_recovery.py explicit/candidate/historical cases; tests/test_issue423_core_review_reconciliation.py | Read-only list/preflight and denied confirmation leave exact bytes; 19 verified recoveries no longer actionable, two deliberate unresolved cases remain appropriately classified; native evidence and manifest selection preserved; repeated confirmed identical recovery is idempotent; fresh-process list, menu, dashboard and attention agree without inventing Core resolution records |
 | J3 negative branches | separate guarded clones for ambiguous route, changed source/evidence, stale decision, interruption and integrity cases from #419 | No writes on refusal, no silent selection or successful completion claim; retain intended recoverable evidence and precise typed partial outcomes; no corruption in positive clone |
@@ -157,14 +160,32 @@ and test inputs local; GitHub receives bounded aggregate receipts only.
    installed smoke, separately admit Suite composition under #75. No
    publication or production install during preparation.
 
-## B1 adapter implementation checkpoint
+## Installed development checks
 
-The [recovery journey adapter](../scripts/issue426_recovery_journey.py) implements the first connected positive J1/J2/J4 path and a confirmation-denial/retry check. It is deliberately not standalone: the J0 authenticated controller must bind an empty marked run, verified installed candidate wheel, profile and mutation scope before execution. It preserves a local frozen route/physical-page plan, checks all 21 initial and final identities, routes 19 pages to ready-for-review and one competing occurrence to selection-needed, leaves one unassigned route, and rates one recovered learner without exporting/publishing yet. It captures the evidence viewer boundary instead of launching external software. Separate J3 negative clones, restart/menu/attention parity, J5/J6/J7 and native ARM64 remain pending. Source implementation only; no execution or qualification claim.
+The [historical B1 controller](https://github.com/Paper-Data-Suite/pds-quillan/blob/47319060c5053fb787ee6f2d7dd55e15736f6bbd/scripts/issue426_lab_controller.py)
+was tied to an earlier #427 wheel and specific Lab receipts. Preserve its
+evidence separately. Current runs need no historical workspace or Lab service.
 
-## B1b controller implementation checkpoint
+Use a trusted, non-synced disposable venv outside the checkout with verified
+local wheel installs, a controlled PATH containing Poppler and the exact source
+scripts. From the checkout run the following with that venv's interpreter.
 
-The [lab controller](../scripts/issue426_lab_controller.py) binds the exact accepted #427 installed wheel and C1/B2 receipts to a newly prepared empty recipe target, authenticates the pinned Lab archive and packaged application bytes, checks the installed RECORD, and uses a separate isolated child. Its preflight action exercises mutation/refusal canaries and real one-page pdfinfo/pdftoppm conversion with bounded arguments and scratch; its journey action additionally invokes the B1a adapter. Both are development-only and not authorized for production. The audit policy is application-level, not native process isolation. The new pdftoppm executable identity is recorded (not previously qualified). Windows execution, static analysis of new scripts, and actual J0/J1/J2/J4 evidence remain pending. Do not run either action until the combined qualification batch is reviewed and issued; J3/J5/J6/J7 remain separate.
+```text
+python -I -B scripts/issue426_lab_controller.py QUILLAN_WHEEL CORE_WHEEL QUILLAN_SHA256
+```
 
-## B1c/d implementation checkpoint
+The [controller](../scripts/issue426_lab_controller.py) checks both wheel
+hashes, installation origins and packaged files. It creates its own temporary
+synthetic profiles and roots inside the runtime and removes them on exit.
+Capture stdout and stderr outside the temporary area. Python audit checks
+limit mutations and subprocesses in trusted code. Native libraries and tools
+still require an independently isolated machine or account.
 
-The [negative and restart adapter](../scripts/issue426_recovery_checks.py) is wired into the controller's batch mode. The three negative cases each use a fresh marked clone and adapt the existing #419 installed fixture; the original fixture's default behavior is retained. The positive 21-page run has a fresh-process readback with the original inventory digest and workspace writes disabled. Global menu/attention expects two items; the assignment dashboard and class-filtered attention expect one, because the unassigned failure remains genuinely unscoped. Menu screen clearing is intercepted, not a physical terminal qualification. Batch: one preflight, one positive journey, one restart of that clone, three negative clones. Actual execution, compilation/static review and Windows guard behavior remain pending. No release or publication.
+Three separate scenarios cover ambiguous identity, historical replay and
+damaged inputs. The positive run follows a recovered submission through
+scoring, a private task, classroom return, feedback and synthetic publication.
+A fresh process checks the recorded identities, catalog, scope counts and
+workspace bytes. These scripted checks cover only part of the table.
+Record Windows x64, ARM64, interactive navigation, platform dependencies,
+mixed-version roster safety and final artifact custody separately. Keep
+the production roster switch disabled pending a separate decision.

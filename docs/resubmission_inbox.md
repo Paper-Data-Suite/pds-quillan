@@ -1,6 +1,6 @@
 # Resubmission / Rescan Review
 
-Classification: **active Quillan v0.10.6 workflow contract**.
+Classification: **active Quillan v0.11.0 workflow contract**.
 
 ## Purpose
 

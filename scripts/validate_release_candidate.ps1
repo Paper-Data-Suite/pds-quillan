@@ -1,6 +1,6 @@
 param(
     [string]$Python = "python",
-    [Parameter(Mandatory)] [string]$PdsCore067Wheel,
+    [Parameter(Mandatory)] [string]$PdsCore068Wheel,
     [Parameter(Mandatory)] [string]$ArtifactOutputDirectory,
     [switch]$SkipRepositoryDevelopmentChecks
 )
@@ -8,12 +8,12 @@ param(
 $ErrorActionPreference = "Stop"
 $Repository = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $PythonExe = (Get-Command $Python -ErrorAction Stop).Source
-$CoreWheel = (Resolve-Path -LiteralPath $PdsCore067Wheel).Path
+$CoreWheel = (Resolve-Path -LiteralPath $PdsCore068Wheel).Path
 $ArtifactOut = [System.IO.Path]::GetFullPath($ArtifactOutputDirectory)
-$Prefix = "pds-quillan-v0106-"
+$Prefix = "pds-quillan-v0110-"
 $TempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ($Prefix + [guid]::NewGuid().ToString('N'))
-$WheelName = "quillan-0.10.6-py3-none-any.whl"
-$SdistName = "quillan-0.10.6.tar.gz"
+$WheelName = "quillan-0.11.0-py3-none-any.whl"
+$SdistName = "quillan-0.11.0.tar.gz"
 $Artifacts = Join-Path $TempRoot "artifacts"
 $Environment = Join-Path $TempRoot "venv"
 $Outside = Join-Path $TempRoot "outside-source"
@@ -48,9 +48,9 @@ if (Test-Path -LiteralPath $ArtifactOut) {
     if (Get-ChildItem -LiteralPath $ArtifactOut -Force | Select-Object -First 1) { throw 'Artifact output must be empty.' }
 }
 
-Invoke-Required 'Authenticate released Core 0.6.7' $PythonExe @(
+Invoke-Required 'Authenticate released Core 0.6.8' $PythonExe @(
     (Join-Path $PSScriptRoot 'verify_core_wheel.py'), $CoreWheel,
-    '--core-version', '0.6.7'
+    '--core-version', '0.6.8'
 )
 
 try {
@@ -81,12 +81,12 @@ try {
     Invoke-Required 'Create isolated environment' $PythonExe @('-m', 'venv', $Environment)
     Push-Location $Outside
     try {
-        Invoke-Required 'Install exact Core 0.6.7' $InstalledPython @('-m', 'pip', 'install', $CoreWheel)
+        Invoke-Required 'Install exact Core 0.6.8' $InstalledPython @('-m', 'pip', 'install', $CoreWheel)
         Invoke-Required 'Verify installed Core provenance' $InstalledPython @(
             (Join-Path $PSScriptRoot 'verify_core_wheel.py'), $CoreWheel,
-            '--core-version', '0.6.7', '--verify-installed'
+            '--core-version', '0.6.8', '--verify-installed'
         )
-        Invoke-Required 'Install exact Quillan 0.10.6' $InstalledPython @('-m', 'pip', 'install', $Wheel)
+        Invoke-Required 'Install exact Quillan 0.11.0' $InstalledPython @('-m', 'pip', 'install', $Wheel)
         Invoke-Required 'Dependency integrity' $InstalledPython @('-m', 'pip', 'check')
         Invoke-Required 'Installed reader declaration' $InstalledPython @(
             (Join-Path $PSScriptRoot 'verify_installed_issue421_reader_contract.py'),
@@ -96,19 +96,19 @@ try {
         Invoke-Required 'Installed publication and application workflow' $InstalledPython @(
             (Join-Path $PSScriptRoot 'run_installed_acceptance.py'),
             '--work', $Work, '--repository', $Repository,
-            '--full-workflow', '--expected-core-version', '0.6.7'
+            '--full-workflow', '--expected-core-version', '0.6.8'
         )
         Invoke-Required 'Installed publication producer acceptance' $InstalledPython @(
             (Join-Path $PSScriptRoot 'verify_installed_producer_acceptance.py'),
             '--workspace', (Join-Path $Work 'workflow-workspace'),
-            '--repository', $Repository, '--version', '0.10.6',
-            '--expected-core-version', '0.6.7'
+            '--repository', $Repository, '--version', '0.11.0',
+            '--expected-core-version', '0.6.8'
         )
         Invoke-Required 'Installed Issue #419 scan recovery' $InstalledPython @(
             (Join-Path $PSScriptRoot 'verify_installed_issue419_recovery.py'),
             '--workspace', $RecoveryWork, '--repository', $Repository,
-            '--expected-quillan-version', '0.10.6',
-            '--expected-core-version', '0.6.7'
+            '--expected-quillan-version', '0.11.0',
+            '--expected-core-version', '0.6.8'
         )
     }
     finally { Pop-Location }
@@ -120,7 +120,7 @@ try {
     )
     Write-Host "Source commit: $Head"
     Get-FileHash -Algorithm SHA256 -LiteralPath $Wheel, $Sdist | Format-Table -AutoSize
-    Write-Host 'Quillan 0.10.6 Core 0.6.7 qualification: PASS'
+    Write-Host 'Quillan 0.11.0 Core 0.6.8 qualification: PASS'
     Write-Host 'Release authorization: NOT GRANTED (owner must authorize tag and GitHub release)'
 }
 finally {

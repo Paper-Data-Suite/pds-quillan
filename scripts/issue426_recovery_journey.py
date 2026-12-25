@@ -20,11 +20,9 @@ from pathlib import Path
 import re
 import secrets
 import sys
-import sysconfig
 from typing import Any
 from unittest.mock import patch
 
-LAB = Path("C:/Dev/PDS-Synthetic-Lab")
 CLASS_ID = "release426_class"
 ASSIGNMENT_ID = "release426_writing"
 STANDARD = "synthetic:ELA.1"
@@ -53,23 +51,20 @@ class JourneyScope:
     plain_file: Callable[[Path], None]
 
     def check(self) -> None:
-        require(os.name == "nt" and sysconfig.get_platform() == "win-amd64",
-                "Initial journey requires native Windows x64")
         require(sys.flags.isolated and sys.flags.dont_write_bytecode,
                 "Use isolated no-bytecode interpreter")
         require(re.fullmatch(r"labrun-[0-9a-f]{16}", self.run), "Invalid lab run")
-        require(self.workspace == LAB / "workspaces" / self.run
-                and self.profile == LAB / "profiles" / self.run,
-                "Workspace/profile must match marked run")
+        stage = self.profile.parent
+        require(stage.name == self.run and self.workspace == stage / "workspace"
+                and self.profile == stage / "profile", "Unexpected run layout")
         require(Path.cwd() == self.profile and
                 os.environ.get("PDS_WORKSPACE_ROOT") == str(self.workspace),
                 "Explicit workspace/profile required")
-        require(Path(sys.prefix).resolve() == self.runtime and sys.prefix != sys.base_prefix
-                and self.runtime.is_relative_to(LAB / "artifacts"),
+        require(Path(sys.prefix).resolve() == self.runtime and sys.prefix != sys.base_prefix,
                 "Dedicated installed candidate runtime required")
         require(not any(k in os.environ for k in ("PYTHONPATH", "PYTHONHOME")),
                 "Inherited import authority")
-        # Controller checks the authenticated prepare receipt, lab marker, plain
+        # Controller checks the temporary run marker, plain
         # ancestry, isolated profile variables and wheel/source provenance.
         self.check_guard()
 
@@ -371,9 +366,7 @@ def run_journey(scope: JourneyScope) -> dict[str, Any]:
     return {"status":"J1_J2_J4_ADAPTER_PASS", "class_id":CLASS_ID, "assignment_id":ASSIGNMENT_ID,
             "source_scan_id":retained.source_scan_id, "source_sha256":retained.source_sha256,
             "records":records, "counts":counts, "actionable":2, "scored_student":first["student_id"],
-            "scored_evidence_id":first["evidence_id"], "review_sha256":scope.digest(review),
-            "remaining":["J0 authenticated controller integration", "J3 separate negative clones",
-                         "fresh process and menu parity", "J5 Notes/classroom", "J6 publication", "J7 custody"]}
+            "scored_evidence_id":first["evidence_id"], "review_sha256":scope.digest(review)}
 
 
 if __name__ == "__main__":

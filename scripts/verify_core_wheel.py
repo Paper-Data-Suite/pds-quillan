@@ -58,6 +58,14 @@ CORE_067_SHA256: Final = (
 CORE_067_VERSION: Final = "0.6.7"
 
 
+# Core #258 stable release, distinct from the development rehearsal.
+CORE_068_FILENAME: Final = "pds_core-0.6.8-py3-none-any.whl"
+CORE_068_SHA256: Final = (
+    "b4fb914d4feb224a7f3c0a8e9f9f99a5049cd89354a4c0560a7a29a48f78549e"
+)
+CORE_068_VERSION: Final = "0.6.8"
+
+
 class CoreWheelVerificationError(ValueError):
     """Raised when a supplied Core wheel is not the selected official release."""
 
@@ -103,6 +111,12 @@ CORE_WHEEL_CONTRACTS: Final[dict[str, CoreWheelContract]] = {
         sha256=CORE_067_SHA256,
         distribution=AUTHORITATIVE_CORE_DISTRIBUTION,
         version=CORE_067_VERSION,
+    ),
+    "0.6.8": CoreWheelContract(
+        filename=CORE_068_FILENAME,
+        sha256=CORE_068_SHA256,
+        distribution=AUTHORITATIVE_CORE_DISTRIBUTION,
+        version=CORE_068_VERSION,
     ),
 }
 

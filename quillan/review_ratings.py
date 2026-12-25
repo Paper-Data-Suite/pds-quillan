@@ -324,7 +324,8 @@ def _load_context(
 
 
 def _load_existing_review(context: dict[str, Any]) -> dict[str, Any]:
-    return copy.deepcopy(context["review"])
+    review: dict[str, Any] = copy.deepcopy(context["review"])
+    return review
 
 
 def _write_review(context: dict[str, Any], review: dict[str, Any]) -> None:

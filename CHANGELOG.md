@@ -6,20 +6,16 @@ Quillan is in early pre-1.0 development. Package versions describe the
 installable project state; GitHub issues and milestones may be used for
 planning and do not by themselves represent releases.
 
-## 0.10.6 - Unreleased
+## 0.11.0 - Unreleased
 
-- Adopt PDS Core 0.6.5 producer reader-support metadata; declare exact
-  `quillan_academic_result_reader_v1` for `quillan_academic_result_manifest_v1`.
-- The published v0.10.6 reader foundation used `pds-core>=0.6.5,<0.7`.
-- Current development (#424) raises the floor to `pds-core>=0.6.7,<0.7`
-  for the shared teacher-experience contract; no workspace migration. The
-  published wheel is unchanged; version and publication are owned by #426.
-- Include #419 registered-route failed scan recovery, historical replay,
-  teacher-confirmed menu and CLI operations, and idempotent evidence persistence.
-- Preserve the exact public manifest and reader contract, so Quillan package
-  version changes alone do not require Meridian or Vitrine releases.
-- Replace the historical multi-Core release matrix with one authenticated
-  Core 0.6.7 installed-wheel qualification for current development.
+- Require `pds-core>=0.6.8,<0.7` for reviewed classroom operations and protection
+  against legacy writes to classes with enrollment history.
+- Use Home option 3 for classroom changes. Quillan refuses paired creation and
+  overwrite. Native roster saves remain disabled pending #432 acceptance.
+  Existing scripts using roster `--yes` must handle a refusal.
+- Support reusable synthetic classroom fixtures for development (#431).
+- Keep the academic result reader and manifest at v1. No automatic migration,
+  history establishment or Suite admission occurs.
 - Reconcile verified retained-scan recoveries with active attention and review
   queues (#423), keeping recovered evidence available to scoring.
 - Adopt Core-owned workspace Notes & Tasks and shared classroom administration
@@ -29,9 +25,16 @@ planning and do not by themselves represent releases.
   full attention evaluation (#427). Controlled installed x64 synthetic comparison:
   81.95 s to 11.02 s mean, exact report/state parity; no persistent cache or
   production-workspace benchmark. Suite UI and ARM64 timing not established.
-- Consolidated release preparation remains under #426, including #432
-  enrollment-history compatibility disposition. These merged changes are not
-  a new published v0.10.6 release.
+
+## 0.10.6 - 2026-10-08
+
+- Adopt PDS Core 0.6.5 producer reader-support metadata; declare exact
+  `quillan_academic_result_reader_v1` for `quillan_academic_result_manifest_v1`.
+- The published v0.10.6 reader foundation used `pds-core>=0.6.5,<0.7`.
+- Include #419 registered-route failed scan recovery, historical replay,
+  teacher-confirmed menu and CLI operations, and idempotent evidence persistence.
+- Preserve the exact public manifest and reader contract, so Quillan package
+  version changes alone do not require Meridian or Vitrine releases.
 
 ## 0.10.5 - 2026-10-03
 

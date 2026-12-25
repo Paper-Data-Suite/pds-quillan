@@ -1,4 +1,4 @@
-"""Qualify the Core 0.6.5 reader contract on the current Core 0.6.7 release."""
+"""Qualify the Core 0.6.5 reader contract on the current Core 0.6.8 release."""
 
 from __future__ import annotations
 
@@ -20,8 +20,8 @@ from quillan.academic_result_reader import (
 from quillan.pds_publication import get_publication_producer_profile
 
 
-CORE_VERSION = "0.6.7"
-QUILLAN_VERSION = "0.10.6"
+CORE_VERSION = "0.6.8"
+QUILLAN_VERSION = "0.11.0"
 MANIFEST = "quillan_academic_result_manifest_v1"
 READER = "quillan_academic_result_reader_v1"
 
