@@ -1,6 +1,6 @@
 # Quillan 0.11.0 candidate review for #426
 
-**Decision: hold stable publication and deployment.** Continue standalone
+**Preparation approved. Stable publication and deployment remain on hold.** Continue standalone
 qualification with Quillan roster writes disabled. The last published
 Quillan is 0.10.6. This record supplements the
 [consolidated plan](issue426_consolidated_release_plan.md).
@@ -93,11 +93,28 @@ installed tests, plain redirected output and a clean checkout. This covers
 guided navigation on Windows x64. Roster activation, upgrade safety and
 release approval remain separate.
 
-## Outstanding decisions
+## Owner disposition and remaining gates
 
-Obtain owner disposition of the mixed Poppler result, outstanding skips
-and roster deferral. Review final release notes,
-upgrade rehearsal, source and artifact differences and Suite status before
-requesting release approval. Rebuild and compare final artifacts after
-freeze. Publication, installed smoke of released bytes and issue closure
-remain separate steps. No operational installation was tested or changed.
+On 2026-12-25 the owner accepted the self-service #431 approach, deferred
+#432 native saves, accepted #426 qualification with documented limitations,
+accepted the x64 Poppler configuration on ARM64 and the Windows symlink
+privilege skip, and kept Suite #75 separate. The #431 and #432 scope
+recommendations above are accepted for this candidate. These decisions
+authorize preparation only. They do not close issues or waive final
+release artifact checks. See the [release notes](releases/v0.11.0.md).
+
+## Synthetic upgrade and restore rehearsal
+
+On Linux, a locally built Quillan wheel from tag v0.10.6
+(`93cf0ae84887d79377e6f77c1d0c818af24688a5`) with authenticated Core
+0.6.7 created a fictional retained scan with an existing route decision and
+missing evidence. A full snapshot and a separate candidate copy were taken.
+The qualified 0.11.0 wheel with Core 0.6.8 identified that gap and replayed
+the original decision to ready-for-review. Retry left the submission and
+file contents unchanged. A fresh restore from the backup opened under the
+old pair with the original gap. All 22 directory and file entries matched
+across the original, backup and restored trees, including every file byte.
+
+This rehearsal covers one historical recovery path. It used a tag build,
+not the published old binary. It does not establish a general downgrade,
+concurrent writer compatibility or Suite deployment safety.
