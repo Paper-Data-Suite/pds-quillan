@@ -189,3 +189,5 @@ workspace bytes. These scripted checks cover only part of the table.
 Record Windows x64, ARM64, interactive navigation, platform dependencies,
 mixed-version roster safety and final artifact custody separately. Keep
 the production roster switch disabled pending a separate decision.
+
+See the [candidate evidence and remaining decisions](issue426_candidate_evidence.md) for the tested revision.
