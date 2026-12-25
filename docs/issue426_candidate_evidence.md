@@ -81,10 +81,22 @@ values identify candidate artifacts and private test packages.
   verified pre-upgrade snapshot with matching software separately. Never
   point an older writer at newer workspace state.
 
+## F1 Claw owner acceptance
+
+The owner reported `QUILLAN_F1_CLAW_VISUAL_PASS` for package SHA-256
+`fce2d0e9cb8c84620da3f17af677f40763a002b0411f2db0f324306c7fc01951`.
+The owner confirmed the green title and the plain NO_COLOR title without
+visible escape codes, screen clearing and both returns to Teacher Home
+after Notes and classroom visits. The guided session allowed only 6, B, 3,
+B and Q. The runner also reported 14 default roster refusals, 60 passing
+installed tests, plain redirected output and a clean checkout. This covers
+guided navigation on Windows x64. Roster activation, upgrade safety and
+release approval remain separate.
+
 ## Outstanding decisions
 
-Record the Claw visual check and owner disposition of the mixed Poppler
-result, outstanding skips and roster deferral. Review final release notes,
+Obtain owner disposition of the mixed Poppler result, outstanding skips
+and roster deferral. Review final release notes,
 upgrade rehearsal, source and artifact differences and Suite status before
 requesting release approval. Rebuild and compare final artifacts after
 freeze. Publication, installed smoke of released bytes and issue closure
