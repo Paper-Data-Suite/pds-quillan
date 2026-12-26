@@ -6,15 +6,18 @@ student selection, private record or authorization is passed to Core.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
+from importlib import metadata
 from pathlib import Path
 from typing import TextIO
 from uuid import uuid4
 
+import pds_core
 from pds_core import teacher_experience, teacher_menus
-from pds_core.classroom_discovery import inspect_classroom_overview
 from pds_core.classes import load_class_roster
+from pds_core.classroom_discovery import inspect_classroom_overview
 from pds_core.standards_selection import (
     load_standards_for_selection,
     resolve_profile_standard_selection,
@@ -144,6 +147,15 @@ def visit_classroom(
             "Workspace & Classroom Management requires an interactive session."
         )
     try:
+        # Older Core builds advertise the same capabilities but lack #263.
+        version = getattr(pds_core, "__version__", None)
+        if (not isinstance(version, str)
+                or not re.fullmatch(r"0\.6\.(?:9|[1-9][0-9]+)", version)
+                or metadata.version("pds-core") != version):
+            return ClassroomVisit(
+                "Workspace & Classroom Management requires a matching stable "
+                "Core installation (>=0.6.9,<0.7)."
+            )
         capabilities = teacher_experience.get_teacher_experience_capabilities()
         if type(capabilities) is not frozenset:
             raise TypeError("Invalid Core capabilities")

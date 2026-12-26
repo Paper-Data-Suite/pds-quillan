@@ -1,6 +1,6 @@
 param(
     [string]$Python = "python",
-    [Parameter(Mandatory)] [string]$PdsCore068Wheel,
+    [Parameter(Mandatory)] [string]$PdsCore069Wheel,
     [Parameter(Mandatory)] [string]$ArtifactOutputDirectory,
     [switch]$SkipRepositoryDevelopmentChecks
 )
@@ -8,7 +8,7 @@ param(
 $ErrorActionPreference = "Stop"
 $Repository = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $PythonExe = (Get-Command $Python -ErrorAction Stop).Source
-$CoreWheel = (Resolve-Path -LiteralPath $PdsCore068Wheel).Path
+$CoreWheel = (Resolve-Path -LiteralPath $PdsCore069Wheel).Path
 $ArtifactOut = [System.IO.Path]::GetFullPath($ArtifactOutputDirectory)
 $Prefix = "pds-quillan-v0110-"
 $TempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ($Prefix + [guid]::NewGuid().ToString('N'))
@@ -48,9 +48,9 @@ if (Test-Path -LiteralPath $ArtifactOut) {
     if (Get-ChildItem -LiteralPath $ArtifactOut -Force | Select-Object -First 1) { throw 'Artifact output must be empty.' }
 }
 
-Invoke-Required 'Authenticate released Core 0.6.8' $PythonExe @(
+Invoke-Required 'Authenticate released Core 0.6.9' $PythonExe @(
     (Join-Path $PSScriptRoot 'verify_core_wheel.py'), $CoreWheel,
-    '--core-version', '0.6.8'
+    '--core-version', '0.6.9'
 )
 
 try {
@@ -81,10 +81,10 @@ try {
     Invoke-Required 'Create isolated environment' $PythonExe @('-m', 'venv', $Environment)
     Push-Location $Outside
     try {
-        Invoke-Required 'Install exact Core 0.6.8' $InstalledPython @('-m', 'pip', 'install', $CoreWheel)
+        Invoke-Required 'Install exact Core 0.6.9' $InstalledPython @('-m', 'pip', 'install', $CoreWheel)
         Invoke-Required 'Verify installed Core provenance' $InstalledPython @(
             (Join-Path $PSScriptRoot 'verify_core_wheel.py'), $CoreWheel,
-            '--core-version', '0.6.8', '--verify-installed'
+            '--core-version', '0.6.9', '--verify-installed'
         )
         Invoke-Required 'Install exact Quillan 0.11.0' $InstalledPython @('-m', 'pip', 'install', $Wheel)
         Invoke-Required 'Dependency integrity' $InstalledPython @('-m', 'pip', 'check')
@@ -96,19 +96,19 @@ try {
         Invoke-Required 'Installed publication and application workflow' $InstalledPython @(
             (Join-Path $PSScriptRoot 'run_installed_acceptance.py'),
             '--work', $Work, '--repository', $Repository,
-            '--full-workflow', '--expected-core-version', '0.6.8'
+            '--full-workflow', '--expected-core-version', '0.6.9'
         )
         Invoke-Required 'Installed publication producer acceptance' $InstalledPython @(
             (Join-Path $PSScriptRoot 'verify_installed_producer_acceptance.py'),
             '--workspace', (Join-Path $Work 'workflow-workspace'),
             '--repository', $Repository, '--version', '0.11.0',
-            '--expected-core-version', '0.6.8'
+            '--expected-core-version', '0.6.9'
         )
         Invoke-Required 'Installed Issue #419 scan recovery' $InstalledPython @(
             (Join-Path $PSScriptRoot 'verify_installed_issue419_recovery.py'),
             '--workspace', $RecoveryWork, '--repository', $Repository,
             '--expected-quillan-version', '0.11.0',
-            '--expected-core-version', '0.6.8'
+            '--expected-core-version', '0.6.9'
         )
     }
     finally { Pop-Location }
@@ -120,7 +120,7 @@ try {
     )
     Write-Host "Source commit: $Head"
     Get-FileHash -Algorithm SHA256 -LiteralPath $Wheel, $Sdist | Format-Table -AutoSize
-    Write-Host 'Quillan 0.11.0 Core 0.6.8 qualification: PASS'
+    Write-Host 'Quillan 0.11.0 Core 0.6.9 qualification: PASS'
     Write-Host 'Release authorization: NOT GRANTED (owner must authorize tag and GitHub release)'
 }
 finally {

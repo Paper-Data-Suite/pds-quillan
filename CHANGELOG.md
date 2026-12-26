@@ -6,6 +6,12 @@ Quillan is in early pre-1.0 development. Package versions describe the
 installable project state; GitHub issues and milestones may be used for
 planning and do not by themselves represent releases.
 
+## Unreleased
+
+- Require `pds-core>=0.6.9,<0.7` for the workspace and school year checks in Core #263.
+  Home option 3 refuses unsupported or mismatched Core installations. Native
+  roster saves and paired creation or overwrite remain disabled (#432).
+
 ## 0.11.0 - 2026-12-25
 
 - Require `pds-core>=0.6.8,<0.7` for reviewed classroom operations and protection

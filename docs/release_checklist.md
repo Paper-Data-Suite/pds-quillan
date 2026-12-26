@@ -3,7 +3,7 @@
 Use the [#426 plan](issue426_consolidated_release_plan.md) and
 [release process](release_process.md). Preserve the published v0.10.6 artifacts.
 
-- [ ] Pin the final commit, tree and authenticated Core 0.6.8 wheel.
+- [ ] Pin the final commit, tree and authenticated Core 0.6.9 wheel.
 - [ ] Verify full synthetic regression, static analysis and documented exceptions.
 - [ ] Inspect wheel and sdist, verify hashes and install outside the checkout.
 - [ ] Verify retained scan recovery, scoring, Notes, navigation and publication.

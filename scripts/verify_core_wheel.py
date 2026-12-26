@@ -64,6 +64,11 @@ CORE_068_SHA256: Final = (
     "b4fb914d4feb224a7f3c0a8e9f9f99a5049cd89354a4c0560a7a29a48f78549e"
 )
 CORE_068_VERSION: Final = "0.6.8"
+CORE_069_FILENAME: Final = "pds_core-0.6.9-py3-none-any.whl"
+CORE_069_SHA256: Final = (
+    "1a0dd68593106c74a7dcb159cc642d424199f52708ea04385df129a430d3a9f4"
+)
+CORE_069_VERSION: Final = "0.6.9"
 
 
 class CoreWheelVerificationError(ValueError):
@@ -117,6 +122,12 @@ CORE_WHEEL_CONTRACTS: Final[dict[str, CoreWheelContract]] = {
         sha256=CORE_068_SHA256,
         distribution=AUTHORITATIVE_CORE_DISTRIBUTION,
         version=CORE_068_VERSION,
+    ),
+    "0.6.9": CoreWheelContract(
+        filename=CORE_069_FILENAME,
+        sha256=CORE_069_SHA256,
+        distribution=AUTHORITATIVE_CORE_DISTRIBUTION,
+        version=CORE_069_VERSION,
     ),
 }
 

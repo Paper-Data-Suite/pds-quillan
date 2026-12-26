@@ -126,7 +126,7 @@ def _metadata_contract(raw: str) -> dict[str, object]:
     assert core_requirement.marker is None, core_requirement
     assert not core_requirement.extras, core_requirement
     assert {str(value) for value in core_requirement.specifier} == {
-        ">=0.6.8",
+        ">=0.6.9",
         "<0.7",
     }, core_requirement
     pdf_requirements = [

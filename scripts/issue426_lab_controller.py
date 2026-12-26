@@ -24,7 +24,7 @@ from zipfile import ZipFile
 
 HERE = Path(__file__).resolve().parent
 RUNTIME = Path(sys.prefix).resolve()
-CORE_SHA = "b4fb914d4feb224a7f3c0a8e9f9f99a5049cd89354a4c0560a7a29a48f78549e"
+CORE_SHA = "1a0dd68593106c74a7dcb159cc642d424199f52708ea04385df129a430d3a9f4"
 CASES = ("ambiguous", "historical", "integrity", "journey", "restart")
 
 
@@ -234,7 +234,7 @@ def run() -> None:
     args = parser.parse_args()
     wheel, core = args.wheel.absolute(), args.core.absolute()
     verify(wheel, args.checksum, "quillan", "0.11.0")
-    verify(core, CORE_SHA, "pds-core", "0.6.8")
+    verify(core, CORE_SHA, "pds-core", "0.6.9")
     if args.child:
         child(args.child, os.environ["Q426_TOKEN"])
         return

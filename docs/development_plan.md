@@ -10,7 +10,7 @@ explicit Core publication/supersession/withdrawal/republication with full catalo
 reconciliation, consumer-neutral manifest/artifact reading through #364, and
 clean-wheel installed producer lifecycle acceptance through #365.
 
-Classification: **active authority** for current v0.11.0 development source, now requiring Core 0.6.8 for #432. The published Core 0.6.5 reader foundation remains historical; version and publication decisions belong to #426.
+Classification: **active authority** for current v0.11.0 development source, now requiring Core 0.6.9 for #432. The published Core 0.6.5 reader foundation remains historical; version and publication decisions belong to #426.
 
 ## Current status
 

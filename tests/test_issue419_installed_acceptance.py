@@ -44,10 +44,10 @@ def test_acceptance_covers_cli_menu_and_failure_invariants() -> None:
         assert name in content
 
 
-def test_release_candidate_qualifies_419_once_at_released_core_068() -> None:
+def test_release_candidate_qualifies_419_once_at_released_core_069() -> None:
     candidate = (ROOT / "scripts/validate_release_candidate.ps1").read_text(encoding="utf-8")
     assert "verify_installed_issue419_recovery.py" in candidate
-    assert "'--expected-core-version', '0.6.8'" in candidate
+    assert "'--expected-core-version', '0.6.9'" in candidate
     assert "'--expected-quillan-version', '0.11.0'" in candidate
     assert "quillan-0.11.0-py3-none-any.whl" in candidate
 

@@ -49,7 +49,7 @@ License-File: LICENSE
 """
 
 
-VALID_METADATA = _metadata("pds-core<0.7,>=0.6.8", "pypdf<7,>=5")
+VALID_METADATA = _metadata("pds-core<0.7,>=0.6.9", "pypdf<7,>=5")
 
 
 def _wheel(
@@ -257,28 +257,28 @@ def test_sdist_requires_exact_release_root(tmp_path: Path) -> None:
 INVALID_CORE_REQUIREMENTS = (
     pytest.param((), id="missing"),
     pytest.param(
-        ("pds-core>=0.6.8,<0.7", "pds-core>=0.6.8,<0.7"),
+        ("pds-core>=0.6.9,<0.7", "pds-core>=0.6.9,<0.7"),
         id="duplicate-canonical",
     ),
     pytest.param(
-        ("pds-core>=0.6.8,<0.7", "pds_core>=0.6.8,<0.7"),
+        ("pds-core>=0.6.9,<0.7", "pds_core>=0.6.9,<0.7"),
         id="duplicate-underscore-alias",
     ),
     pytest.param(
-        ("pds-core>=0.6.8,<0.7", "PDS.Core>=0.6.8,<0.7"),
+        ("pds-core>=0.6.9,<0.7", "PDS.Core>=0.6.9,<0.7"),
         id="duplicate-dot-case-alias",
     ),
     pytest.param(("pds-core>=0.6,<0.7",), id="old-floor"),
     pytest.param(("pds-core>=0.6.5,<0.7",), id="superseded-reader-floor"),
     pytest.param(("pds-core>=0.7,<0.8",), id="core-07-only"),
-    pytest.param(("pds-core>=0.6.8",), id="unbounded"),
+    pytest.param(("pds-core>=0.6.9",), id="unbounded"),
     pytest.param(
         ("pds-core @ https://example.invalid/pds_core.whl",),
         id="direct-url",
     ),
-    pytest.param(("pds-core[test]>=0.6.8,<0.7",), id="extra"),
+    pytest.param(("pds-core[test]>=0.6.9,<0.7",), id="extra"),
     pytest.param(
-        ('pds-core>=0.6.8,<0.7; python_version >= "3.11"',),
+        ('pds-core>=0.6.9,<0.7; python_version >= "3.11"',),
         id="environment-marker",
     ),
 )

@@ -1,4 +1,4 @@
-"""Verify current Quillan source compatibility, including the Core 0.6.8 floor."""
+"""Verify current Quillan source compatibility, including the Core 0.6.9 floor."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ SECOND_PRIOR_RELEASE_VERSION = "0.10.3"
 THIRD_PRIOR_RELEASE_VERSION = "0.10.2"
 FOURTH_PRIOR_RELEASE_VERSION = "0.10.1"
 BASE_RELEASE_VERSION = "0.10.0"
-EXPECTED_CORE_SPECIFIER = SpecifierSet(">=0.6.8,<0.7")
+EXPECTED_CORE_SPECIFIER = SpecifierSet(">=0.6.9,<0.7")
 EXPECTED_CAPABILITIES = frozenset({"standards_ratings"})
 EXPECTED_ARTIFACT_KINDS = frozenset(
     {"student_work", "feedback_pdf", "feedback_markdown"}
@@ -170,7 +170,7 @@ def validate_core_and_sibling_dependencies() -> None:
     )
     if len(core) != 1 or core[0].specifier != EXPECTED_CORE_SPECIFIER:
         raise ReleaseCompatibilityError(
-            "Quillan must require exactly pds-core>=0.6.8,<0.7"
+            "Quillan must require exactly pds-core>=0.6.9,<0.7"
         )
     if core[0].url is not None or core[0].marker is not None or core[0].extras:
         raise ReleaseCompatibilityError(
