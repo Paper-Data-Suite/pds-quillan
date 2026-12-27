@@ -1180,7 +1180,7 @@ def build_parser() -> argparse.ArgumentParser:
         "roster",
         help="Inspect rosters and preview edits. Use Home option 3 to save.",
         description=(
-            "Preview changes with --dry-run. Native saves pending qualification. Student IDs "
+            "Preview changes with --dry-run. Use Home option 3 to save. Student IDs "
             "are strings and leading zeros are preserved."
         ),
     )
@@ -2007,7 +2007,7 @@ def _add_write_confirmation(parser: argparse.ArgumentParser) -> None:
     confirmation.add_argument(
         "--yes",
         action="store_true",
-        help="Reserved for reviewed saves. Currently disabled.",
+        help="Unsupported. Use Home option 3 to save.",
     )
     confirmation.add_argument(
         "--dry-run", action="store_true", help="Validate and report without writing."

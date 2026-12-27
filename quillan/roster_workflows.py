@@ -27,8 +27,7 @@ from pds_core.rosters import (
 )
 from pds_core.workspace import WorkspaceRootError, resolve_workspace_root
 
-from quillan import roster_review
-from quillan.roster_review import PAIR_REFUSAL, confirm_change, review_change
+from quillan.roster_review import PAIR_REFUSAL, SAVE_REFUSAL
 from quillan.roster_management import (
     add_student_to_roster,
     optional_roster_columns as managed_optional_roster_columns,
@@ -358,7 +357,7 @@ def _print_roster_edit_dashboard(
     print("2. Edit student")
     print("3. Remove student from active roster")
     print("4. View current roster")
-    print("5. Save changes")
+    print("5. How to save changes")
     from quillan.menu_navigation import print_navigation_options
 
     print_navigation_options()
@@ -405,7 +404,7 @@ def prompt_view_roster() -> int:
 
 
 def prompt_edit_class_roster() -> int:
-    """Stage roster mutations and write only after explicit SAVE."""
+    """Preview changes in memory. Only Core saves classroom data."""
     _print_roster_action_header("Edit Class Roster")
     workspace_root = _workspace_root()
     if workspace_root is None:
@@ -423,19 +422,8 @@ def prompt_edit_class_roster() -> int:
         folder.class_id,
     )
 
-    original = staged_roster
-    try:
-        opening = review_change(workspace_root, original, original)
-    except (ValueError, OSError, RosterError) as error:
-        # Preserve viewing and discard navigation for legacy or partial classes.
-        opening = None
-        blocked = str(error)
     dirty = False
-    last_status: str | None = None
-    if opening is None:
-        last_status = f"Save unavailable: {blocked}"
-    elif not roster_review.WRITES_ENABLED:
-        last_status = "Preview only. Use Home option 3 to save roster changes."
+    last_status: str | None = SAVE_REFUSAL
     from quillan.menu_navigation import (
         NavigationChoice,
         QuitQuillan,
@@ -513,38 +501,7 @@ def prompt_edit_class_roster() -> int:
                 print()
                 input("Press Enter to return to edit menu...")
             elif choice == "5":
-                if not dirty:
-                    print("No changes to save.")
-                    return 0
-                _print_roster_action_header("Save Roster Changes")
-                try:
-                    if opening is None:
-                        raise ValueError(blocked)
-                    if resolve_workspace_root() != workspace_root:
-                        raise ValueError("Workspace changed. Reopen the class.")
-                    review = review_change(workspace_root, original, staged_roster)
-                    if (review.baseline, review.witness) != (
-                        opening.baseline,
-                        opening.witness,
-                    ):
-                        raise ValueError(
-                            "Class changed during editing. Reopen the class."
-                        )
-                    outcome = confirm_change(
-                        review, staged_roster, resolve_workspace_root, word="SAVE"
-                    )
-                except (ValueError, OSError, RosterError, WorkspaceRootError) as error:
-                    print_roster_validation_error(error)
-                    return 1
-                if outcome == "cancelled":
-                    last_status = "save not confirmed"
-                    continue
-                print(
-                    "No changes to save."
-                    if outcome == "no_change"
-                    else f"Saved roster: {folder.roster_path}"
-                )
-                return 0
+                last_status = SAVE_REFUSAL + " Discard this preview and re-enter changes in Core."
             elif choice == "6":
                 if dirty:
                     _print_roster_action_header("Discard Roster Changes")
@@ -685,7 +642,7 @@ def launch_roster_menu() -> int:
             print_menu_header("Roster Management")
             print("1. Create class roster (instructions)")
             print("2. View class roster")
-            print("3. Edit class roster")
+            print("3. Edit class roster (preview only)")
             print("4. Validate class roster")
             print_navigation_options()
             print()

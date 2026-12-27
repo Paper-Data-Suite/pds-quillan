@@ -9,8 +9,8 @@ planning and do not by themselves represent releases.
 ## Unreleased
 
 - Require `pds-core>=0.6.9,<0.7` for the workspace and school year checks in Core #263.
-  Home option 3 refuses unsupported or mismatched Core installations. Native
-  roster saves and paired creation or overwrite remain disabled (#432).
+  Home option 3 refuses unsupported or mismatched Core installations. Core alone
+  saves rosters. Remove the dormant Quillan writer and retain previews (#432).
 
 ## 0.11.0 - 2026-12-25
 

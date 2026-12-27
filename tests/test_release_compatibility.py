@@ -100,9 +100,12 @@ def test_operations_profile_is_part_of_release_boundary() -> None:
     compatibility.validate_routing_publication_and_operations_profiles()
 
 
-def test_candidate_rejects_unqualified_roster_activation(monkeypatch: pytest.MonkeyPatch) -> None:
-    from quillan import roster_review
-
-    monkeypatch.setattr(roster_review, "WRITES_ENABLED", True)
+@pytest.mark.parametrize("source", [
+    "from pds_core.reviewed_roster import commit_reviewed_roster as save",
+    "classes.write_class_roster()",
+    "WRITES_ENABLED = True",
+])
+def test_candidate_rejects_native_roster_writes(tmp_path: Path, source: str) -> None:
+    (tmp_path / "writer.py").write_text(source, encoding="utf-8")
     with pytest.raises(compatibility.ReleaseCompatibilityError, match="#432"):
-        compatibility.validate_release_compatibility()
+        compatibility.validate_roster_delegation(tmp_path)

@@ -429,12 +429,11 @@ def test_edit_view_current_roster_is_explicit_action(
     assert "Press Enter to return to edit menu..." in prompts
 
 
-def test_edit_save_requires_confirmation_then_writes(
+def test_edit_save_guidance_and_discard_never_write(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     pytest.importorskip("pds_core.reviewed_roster")
-    monkeypatch.setattr("quillan.roster_review.WRITES_ENABLED", True)
     open_school_year(tmp_path, "2026-2027", opened_at=datetime.now(timezone.utc))
     write_class_roster(tmp_path, _roster())
     metadata = create_class_metadata(
@@ -445,6 +444,8 @@ def test_edit_save_requires_confirmation_then_writes(
     write_class_metadata_for_class(tmp_path, metadata)
     metadata_path = tmp_path / "classes" / "synthetic_class" / "class.json"
     original_metadata = metadata_path.read_text(encoding="utf-8")
+    roster_path = metadata_path.with_name("roster.csv")
+    original_bytes = roster_path.read_bytes()
     monkeypatch.setattr(workflows, "resolve_workspace_root", lambda: tmp_path)
     _inputs(
         monkeypatch,
@@ -458,15 +459,14 @@ def test_edit_save_requires_confirmation_then_writes(
             "",
             "",
             "5",
-            "no",
-            "5",
-            "SAVE",
+            "6",
+            "DISCARD",
         ],
     )
 
     assert workflows.prompt_edit_class_roster() == 0
     saved = load_class_roster(tmp_path, "synthetic_class")
-    assert saved.students[0].period == "4"
+    assert roster_path.read_bytes() == original_bytes
     assert saved.students[0].student_id == "0012"
     assert saved.students[0].extra_fields["preferred_name"] == "Ari"
     assert metadata_path.read_text(encoding="utf-8") == original_metadata

@@ -93,7 +93,7 @@ not need to exist until a workflow has a reason to create it.
 The canonical active class roster uses the shared `pds-core` roster contract.
 Core's shared Workspace & Classroom Management menu owns roster browsing,
 import and guarded individual enrollment changes. Direct Quillan roster commands support
-inspection and dry runs. Native saves remain disabled pending #432 verification.
+inspection and dry runs. Only Core saves roster changes through Home option 3.
 See the [CLI contract](cli_contract.md) for confirmation and recovery behavior. Required columns are `class_id`, `student_id`,
 `last_name`, `first_name`, and `period`; optional columns are preserved.
 Leading-zero student IDs remain strings. Core requires reviewed confirmation
@@ -379,3 +379,22 @@ the life of one process. This state is ephemeral and is not part of the workspac
 contract. It is never serialized. If the canonically resolved workspace root changes,
 Quillan clears class and assignment context before it can be reused. Rebinding to the
 same canonical root preserves it. See `teacher_session_context.md`.
+
+## Roster ownership and upgrades (#432)
+
+Home option 3 opens Core's classroom menu. Core owns class creation, roster
+import, enrollment changes and recovery. Quillan discards stale selections
+on return. A staged preview never transfers into the menu. Discard it and
+review the intended change again in Core. A partial class or unresolved
+history transition requires inspection before further changes. Never infer
+a baseline from missing metadata or automatically retry an uncertain save.
+
+For standalone development, install released Core 0.6.9 before this Quillan
+candidate. The published Quillan 0.11.0 wheel still declares a 0.6.8 minimum.
+This branch retains that Quillan version number, so identify builds by digest.
+The classroom handoff requires matching stable Core runtime and distribution
+versions in the supported 0.6 series, starting with 0.6.9.
+
+Keep managed Suite 0.2.0 on its admitted composition. Its Core 0.6.7 pin
+cannot satisfy this branch. Suite #75 must qualify a compatible Core and
+Quillan together before managed adoption. No workspace migration is required.

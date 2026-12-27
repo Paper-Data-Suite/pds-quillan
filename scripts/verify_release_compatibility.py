@@ -303,11 +303,26 @@ def validate_reader_and_artifact_boundaries() -> None:
         )
 
 
-def validate_release_compatibility() -> None:
-    from quillan import roster_review
+def validate_roster_delegation(package: Path) -> None:
+    """Reject direct roster writers and the retired activation switch."""
+    forbidden = {"commit_reviewed_roster", "write_class_roster", "write_roster",
+                 "write_class_metadata_for_class", "WRITES_ENABLED"}
+    for path in package.rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.alias):
+                name = node.name
+            elif isinstance(node, ast.Attribute):
+                name = node.attr
+            elif isinstance(node, ast.Name):
+                name = node.id
+            else:
+                continue
+            if name in forbidden:
+                raise ReleaseCompatibilityError(f"#432: {path.name} references {name}")
 
-    if roster_review.WRITES_ENABLED is not False:
-        raise ReleaseCompatibilityError("Native roster writes require separate #432 qualification")
+
+def validate_release_compatibility() -> None:
+    validate_roster_delegation(PROJECT_ROOT / "quillan")
     validate_release_identity()
     validate_core_and_sibling_dependencies()
     validate_sibling_import_isolation()

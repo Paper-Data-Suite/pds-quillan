@@ -901,8 +901,7 @@ menu. The other commands remain direct and non-interactive.
 The `roster` namespace manages canonical shared roster artifacts under
 `classes/<class_id>/`. All commands resolve the active Paper Data Suite
 workspace through PDS Core; Quillan has no separate roster workspace setting.
-Home option 3 provides shared classroom administration. Direct Quillan
-writes are disabled pending #432 installed and mixed-version verification.
+Home option 3 provides shared classroom administration. Core alone saves roster changes.
 Read-only commands and previews remain available. Scripts that pass `--yes`
 for a roster edit must handle a nonzero exit. No fallback write is attempted.
 
@@ -927,18 +926,10 @@ cannot remove the final student. No command replaces class metadata.
 A validation-only dry run can succeed without an eligible Core review.
 The diagnostic explicitly states when saving is unavailable.
 
-For #432 synthetic testing only, the reviewed writer requires Core v1, both
-class files, an active matching year and coherent or unestablished history.
-A CLI write request requires `--yes` and then an exact in-process `CONFIRM`.
-The staged editor requires `SAVE`. Both display ordered current and proposed
-rows and columns, history status and whether the proposal would write.
-Keep the review stream private. Any other response or EOF cancels publication.
-The editor compares the opening state with the save review. Core revalidates
-the reviewed class, workspace, year and proposal under coordination. A tracked
-save updates history. No baseline is established implicitly. Resolve mixed
-additions and removals separately after checking identity. On uncertainty,
-inspect class and enrollment recovery in a fresh session before any further
-action. Never replay a save automatically.
+Quillan never commits a roster plan. The staged editor holds changes in
+memory only. Discard the preview and enter changes in Home option 3 for
+Core to review and commit. Inspect uncertain outcomes in Core before retrying.
+No history baseline is inferred or established by Quillan.
 
 Optional values use repeatable `--field column=value` arguments. Only columns
 already present in the roster's optional schema are allowed. Required columns,

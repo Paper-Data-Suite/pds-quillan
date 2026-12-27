@@ -293,8 +293,7 @@ def test_add_and_update_preserve_schema_order_values_and_stable_id(
     workspace = tmp_path / "workspace"
     _canonical_roster(workspace)
     pytest.importorskip("pds_core.reviewed_roster")
-    monkeypatch.setattr("quillan.roster_review.WRITES_ENABLED", True)
-    monkeypatch.setattr("builtins.input", lambda _: "CONFIRM")
+    before = load_class_roster(workspace, "english_10_p2")
     open_school_year(workspace, "2026-2027", opened_at=datetime.now(timezone.utc))
     write_class_metadata_for_class(
         workspace,
@@ -320,14 +319,12 @@ def test_add_and_update_preserve_schema_order_values_and_stable_id(
                 "3",
                 "--field",
                 "preferred_name=Tay",
-                "--yes",
+                "--dry-run",
             ]
         )
         == 0
     )
-    added = load_class_roster(workspace, "english_10_p2")
-    assert added.students[-1].student_id == "0099"
-    assert added.students[-1].extra_fields == {"preferred_name": "Tay", "notes": ""}
+    assert load_class_roster(workspace, "english_10_p2") == before
 
     assert (
         main(
@@ -342,22 +339,12 @@ def test_add_and_update_preserve_schema_order_values_and_stable_id(
                 "notes=updated",
                 "--field",
                 "preferred_name=",
-                "--yes",
+                "--dry-run",
             ]
         )
         == 0
     )
-    updated = load_class_roster(workspace, "english_10_p2")
-    assert [student.student_id for student in updated.students] == [
-        "0007",
-        "0042",
-        "0099",
-    ]
-    assert updated.students[0].period == "4"
-    assert updated.students[0].extra_fields == {
-        "preferred_name": "",
-        "notes": "updated",
-    }
+    assert load_class_roster(workspace, "english_10_p2") == before
 
 
 @pytest.mark.parametrize(
@@ -398,7 +385,7 @@ def test_add_rejects_invalid_optional_fields_without_writing(
     assert roster_path.read_bytes() == before
 
 
-def test_remove_changes_only_roster_and_preserves_evidence_and_metadata(
+def test_remove_preview_keeps_roster_and_preserves_evidence_and_metadata(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     workspace = tmp_path / "workspace"
@@ -421,16 +408,12 @@ def test_remove_changes_only_roster_and_preserves_evidence_and_metadata(
     evidence.write_text("retain", encoding="utf-8")
     metadata_before = metadata_path.read_bytes()
     pytest.importorskip("pds_core.reviewed_roster")
-    monkeypatch.setattr("quillan.roster_review.WRITES_ENABLED", True)
-    monkeypatch.setattr("builtins.input", lambda _: "CONFIRM")
+    before = load_class_roster(workspace, "english_10_p2")
     open_school_year(workspace, "2026-2027", opened_at=datetime.now(timezone.utc))
     _use_workspace(monkeypatch, workspace)
 
-    assert main(["roster", "remove-student", "english_10_p2", "0007", "--yes"]) == 0
-    assert [
-        student.student_id
-        for student in load_class_roster(workspace, "english_10_p2").students
-    ] == ["0042"]
+    assert main(["roster", "remove-student", "english_10_p2", "0007", "--dry-run"]) == 0
+    assert load_class_roster(workspace, "english_10_p2") == before
     assert metadata_path.read_bytes() == metadata_before
     assert evidence.read_text(encoding="utf-8") == "retain"
     assert "does not delete" in (lambda captured: captured.out + captured.err)(

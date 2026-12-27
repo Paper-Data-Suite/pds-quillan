@@ -1,4 +1,4 @@
-"""Canonical roster commands with guarded, in-process confirmation."""
+"""Canonical roster commands with read-only previews."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from quillan.roster_management import (
     plan_roster_creation,
     plan_update_student,
 )
-from quillan.roster_review import PAIR_REFUSAL, confirm_change, review_change
+from quillan.roster_review import PAIR_REFUSAL, SAVE_REFUSAL, print_preview, review_change
 from quillan.roster_workflows import format_roster_for_display
 from quillan.cli_app.output import workspace_relative_display
 
@@ -40,7 +40,7 @@ def _error(error: Exception) -> int:
 
 def _confirmation_error(args: argparse.Namespace) -> int | None:
     if not args.yes and not args.dry_run:
-        return _error(ValueError("use --yes to confirm or --dry-run."))
+        return _error(ValueError("Use --dry-run to preview or Home option 3 to save."))
     return None
 
 
@@ -140,9 +140,9 @@ def handle_roster_validate(args: argparse.Namespace) -> int:
         return _error(error)
 
 
-def _print_mutation(plan: RosterMutationPlan, *, dry_run: bool) -> None:
+def _print_mutation(plan: RosterMutationPlan) -> None:
     action = {"add": "add", "update": "update", "remove": "remove"}[plan.action]
-    print(f"Roster {action} {'dry run' if dry_run else 'complete'}:")
+    print(f"Roster {action} dry run:")
     print(f"Class ID: {plan.roster.class_id}")
     print(f"Student ID: {plan.student.student_id}")
     print(f"Student: {plan.student.first_name} {plan.student.last_name}")
@@ -153,38 +153,25 @@ def _print_mutation(plan: RosterMutationPlan, *, dry_run: bool) -> None:
         "Roster path: "
         f"{workspace_relative_display(plan.roster_path, plan.workspace_root)}"
     )
-    if dry_run:
-        print("No files were written.")
+    print("No files were written.")
 
 
 def _finish_mutation(args: argparse.Namespace, plan: RosterMutationPlan) -> int:
+    if not args.dry_run:
+        raise ValueError(SAVE_REFUSAL)
     try:
         review = review_change(plan.workspace_root, plan.original, plan.roster)
     except ValueError as error:
-        if not args.dry_run:
-            raise
-        _print_mutation(plan, dry_run=True)
+        _print_mutation(plan)
         print(f"Validation only. Save unavailable: {error}", file=sys.stderr)
         return 0
-    outcome = confirm_change(
-        review,
-        plan.roster,
-        resolve_workspace_root,
-        word="CONFIRM",
-        dry_run=args.dry_run,
-    )
-    if outcome == "cancelled":
-        print("Cancelled. No files were written.")
-        return 1
-    if outcome == "no_change":
-        print("No changes. No roster update was needed.")
-        return 0
-    _print_mutation(plan, dry_run=args.dry_run)
+    print_preview(review)
+    _print_mutation(plan)
     return 0
 
 
 def handle_roster_add_student(args: argparse.Namespace) -> int:
-    """Plan and optionally append one student to the active roster."""
+    """Preview adding one student to the active roster."""
     confirmation_error = _confirmation_error(args)
     if confirmation_error is not None:
         return confirmation_error
@@ -204,7 +191,7 @@ def handle_roster_add_student(args: argparse.Namespace) -> int:
 
 
 def handle_roster_update_student(args: argparse.Namespace) -> int:
-    """Plan and optionally update one student without changing its ID."""
+    """Preview updating one student without changing its ID."""
     confirmation_error = _confirmation_error(args)
     if confirmation_error is not None:
         return confirmation_error
