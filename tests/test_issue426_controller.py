@@ -74,3 +74,34 @@ for operation in (
     )
     assert control.read_bytes() == b"unchanged"
     assert (root / "scratch").read_bytes() == b"local"
+
+
+def test_explicit_windows_poppler_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from typing import Any
+
+    calls: list[tuple[list[str], str]] = []
+
+    def record(process: object, args: list[str], **options: Any) -> None:
+        calls.append((args, options["executable"]))
+
+    popen = subprocess.Popen
+    monkeypatch.setattr(popen, "__init__", record)
+    info = (tmp_path / "pdfinfo.exe").resolve()
+    render = (tmp_path / "pdftoppm.exe").resolve()
+    controller._pin_poppler({info, render})
+    invoke: Any = popen.__init__
+    invoke(None, ["pdfinfo", "sample file.pdf"])
+    invoke(None, ["pdftoppm.exe", "-v"])
+    invoke(None, [str(info), "-v"])
+    for bad in ([], "pdfinfo -v", [None], ["cmd.exe"], [str(tmp_path / "other" / info.name)]):
+        with pytest.raises(RuntimeError):
+            invoke(None, bad)
+    with pytest.raises(RuntimeError):
+        invoke(None, ["pdfinfo"], shell=True)
+    with pytest.raises(RuntimeError):
+        invoke(None, ["pdfinfo"], executable=str(render))
+    assert calls == [
+        ([str(info), "sample file.pdf"], str(info)),
+        ([str(render), "-v"], str(render)),
+        ([str(info), "-v"], str(info)),
+    ]

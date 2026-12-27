@@ -20,6 +20,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+from typing import Any
 from zipfile import ZipFile
 
 HERE = Path(__file__).resolve().parent
@@ -107,10 +108,36 @@ def check_stage(stage: Path, token: str) -> None:
     need(marker.read_text(encoding="ascii") == token, "Invalid synthetic run marker")
 
 
+def _pin_poppler(allowed: set[Path]) -> None:
+    """Give Windows Popen an explicit executable before its audit event.
+
+    Patch the constructor in this disposable child only. pdf2image can
+    already hold a reference to the Popen class when the hook is installed.
+    """
+    original = subprocess.Popen.__init__
+    commands = {path.name.lower(): path for path in allowed}
+
+    def explicit(process: Any, args: Any, *extra: Any, **kwargs: Any) -> None:
+        need(
+            not extra and not kwargs.get("shell") and isinstance(args, (list, tuple))
+            and args and isinstance(args[0], (str, bytes, os.PathLike)),
+            "Unexpected process invocation",
+        )
+        name = os.fsdecode(args[0])
+        key = Path(name).name.lower()
+        path = commands.get(key if key.endswith(".exe") else key + ".exe")
+        if path is None or (name != Path(name).name and Path(name).resolve() != path):
+            raise RuntimeError("Unverified command")
+        need(kwargs.get("executable") in (None, str(path)), "Executable override")
+        kwargs["executable"] = str(path)
+        original(process, [str(path), *args[1:]], **kwargs)
+
+    setattr(subprocess.Popen, "__init__", explicit)
+
+
 def limit_writes(root: Path, profile: Path) -> None:
     """Constrain Python-level mutations in trusted test code, including failed runs."""
     import shutil
-    from typing import Any
 
     allowed = {
         Path(p).resolve()
@@ -148,9 +175,12 @@ def limit_writes(root: Path, profile: Path) -> None:
         elif event in {"os.symlink", "os.system", "os.startfile", "socket.connect"}:
             raise RuntimeError("Unsupported synthetic operation: " + event)
         elif event == "subprocess.Popen":
+            need(args and args[0] is not None, "Missing explicit executable")
             exe = shutil.which(os.fsdecode(args[0]))
             need(exe and Path(exe).resolve() in allowed, "Unexpected subprocess")
 
+    if sys.platform == "win32":
+        _pin_poppler(allowed)
     sys.addaudithook(audit)
 
 
