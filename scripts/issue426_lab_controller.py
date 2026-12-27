@@ -233,7 +233,7 @@ def run() -> None:
     parser.add_argument("--child", choices=CASES, help=argparse.SUPPRESS)
     args = parser.parse_args()
     wheel, core = args.wheel.absolute(), args.core.absolute()
-    verify(wheel, args.checksum, "quillan", "0.11.0")
+    verify(wheel, args.checksum, "quillan", "0.11.1")
     verify(core, CORE_SHA, "pds-core", "0.6.9")
     if args.child:
         child(args.child, os.environ["Q426_TOKEN"])

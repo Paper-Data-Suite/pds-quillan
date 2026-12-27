@@ -25,7 +25,7 @@ from quillan.pds_operations import get_module_operations_profile
 from quillan.pds_publication import get_publication_producer_profile
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-RELEASE_VERSION = "0.11.0"
+RELEASE_VERSION = "0.11.1"
 # Historical evidence below starts at the last standalone reporting review.
 PREVIOUS_RELEASE_VERSION = "0.10.5"
 PRIOR_RELEASE_VERSION = "0.10.4"
@@ -115,14 +115,14 @@ def validate_release_identity() -> None:
     project = tomllib.loads(_read(Path("pyproject.toml")))["project"]
     if project.get("name") != "quillan" or __version__ != RELEASE_VERSION:
         raise ReleaseCompatibilityError(
-            "distribution/runtime version must be quillan 0.11.0"
+            "distribution/runtime version must be quillan 0.11.1"
         )
 
     for relative in ACTIVE_VERSION_FILES:
         text = _read(relative)
         if RELEASE_VERSION not in text:
             raise ReleaseCompatibilityError(
-                f"active release surface lacks 0.11.0: {relative}"
+                f"active release surface lacks 0.11.1: {relative}"
             )
 
     historical = (
@@ -143,6 +143,7 @@ def validate_release_identity() -> None:
 
     changelog = _read(Path("CHANGELOG.md"))
     headings = (
+        "## 0.11.1 - Unreleased",
         "## 0.11.0 - 2026-12-25",
         "## 0.10.6 - 2026-10-08",
         "## 0.10.5 - 2026-10-03",
@@ -153,12 +154,12 @@ def validate_release_identity() -> None:
     )
     if any(heading not in changelog for heading in headings):
         raise ReleaseCompatibilityError(
-            "changelog must preserve v0.11.0 release and released patch history"
+            "changelog must preserve v0.11.1 release and released patch history"
         )
     indexes = tuple(changelog.index(heading) for heading in headings)
     if indexes != tuple(sorted(indexes)):
         raise ReleaseCompatibilityError(
-            "v0.11.0 release changelog entry must precede released history"
+            "v0.11.1 release changelog entry must precede released history"
         )
 
 
@@ -342,7 +343,7 @@ def main() -> int:
     ) as error:
         print(f"Release compatibility audit failed: {error}")
         return 1
-    print("Quillan v0.11.0 compatibility: PASS")
+    print("Quillan v0.11.1 compatibility: PASS")
     return 0
 
 

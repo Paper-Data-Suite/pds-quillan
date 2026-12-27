@@ -21,7 +21,7 @@ from quillan.pds_publication import get_publication_producer_profile
 
 
 CORE_VERSION = "0.6.9"
-QUILLAN_VERSION = "0.11.0"
+QUILLAN_VERSION = "0.11.1"
 MANIFEST = "quillan_academic_result_manifest_v1"
 READER = "quillan_academic_result_reader_v1"
 

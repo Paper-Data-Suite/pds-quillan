@@ -12,11 +12,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_patch_candidate_identity_is_exact_v0105() -> None:
-    assert quillan.__version__ == __version__ == "0.11.0"
-    assert EXPECTED_VERSION == "0.11.0"
+    assert quillan.__version__ == __version__ == "0.11.1"
+    assert EXPECTED_VERSION == "0.11.1"
     assert ARTIFACT_NAMES == (
-        "quillan-0.11.0-py3-none-any.whl",
-        "quillan-0.11.0.tar.gz",
+        "quillan-0.11.1-py3-none-any.whl",
+        "quillan-0.11.1.tar.gz",
     )
 
 
@@ -35,7 +35,7 @@ def test_issue393_installed_acceptance_targets_candidate_identity() -> None:
     source = (ROOT / "scripts" / "run_installed_acceptance.py").read_text(
         encoding="utf-8"
     )
-    assert 'EXPECTED_VERSION = "0.11.0"' in source
+    assert 'EXPECTED_VERSION = "0.11.1"' in source
     assert 'choices=("0.6.0", "0.6.2", "0.6.3", "0.6.4", "0.6.5", "0.6.7", "0.6.9")' in source
     assert 'EXPECTED_VERSION = "0.9.0"' not in source
 

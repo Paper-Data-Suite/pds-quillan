@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
+from typing import NoReturn
 
 import pds_core
 import pytest
@@ -70,7 +71,7 @@ def test_preview_only(
 ) -> None:
     from pds_core import reviewed_roster
 
-    def forbidden(*args, **kwargs):
+    def forbidden(*args: object, **kwargs: object) -> NoReturn:
         pytest.fail("Quillan must never confirm or commit a roster")
 
     monkeypatch.setattr(reviewed_roster, "commit_reviewed_roster", forbidden)

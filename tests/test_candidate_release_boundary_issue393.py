@@ -11,8 +11,8 @@ def test_candidate_validator_builds_once_and_qualifies_core_069() -> None:
     assert "$PdsCore062Wheel" not in source
     assert "$PdsCore063Wheel" not in source
     assert "$PdsCore064Wheel" not in source
-    assert "quillan-0.11.0-py3-none-any.whl" in source
-    assert "quillan-0.11.0.tar.gz" in source
+    assert "quillan-0.11.1-py3-none-any.whl" in source
+    assert "quillan-0.11.1.tar.gz" in source
     assert "verify_installed_issue421_reader_contract.py" in source
     assert "verify_installed_issue419_recovery.py" in source
     assert source.count("Build exact release wheel and sdist") == 1

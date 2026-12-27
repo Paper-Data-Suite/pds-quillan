@@ -23,16 +23,16 @@ def test_readme_preserves_review_commands_and_current_release() -> None:
         "R. Resolve Scan Review Items", "7. Review class progress",
         "8. Review resubmissions / rescans", "O. Open Evidence",
         "S. Share Results with Meridian", "pds-core>=0.6.9,<0.7",
-        "Quillan 0.11.0",
+        "Quillan 0.11.1",
     ):
         assert expected in source
 
-def test_active_data_contract_index_uses_v0110_release_boundary() -> None:
+def test_active_data_contract_index_uses_v0111_release_boundary() -> None:
     source = _text("docs/data_contracts.md")
     assert "Quillan development requires `pds-core>=0.6.9,<0.7`" in source
     assert "quillan_academic_result_reader_v1" in source
-    assert "The active v0.11.0 review model is standards-based:" in source
-    assert "This index documents the active v0.11.0 contracts." in source
+    assert "The active v0.11.1 review model is standards-based:" in source
+    assert "This index documents the active v0.11.1 contracts." in source
 
 def test_unreleased_changelog_reflects_issue421_reader_boundary() -> None:
     source = _text("CHANGELOG.md")

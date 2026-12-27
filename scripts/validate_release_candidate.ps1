@@ -10,10 +10,10 @@ $Repository = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $PythonExe = (Get-Command $Python -ErrorAction Stop).Source
 $CoreWheel = (Resolve-Path -LiteralPath $PdsCore069Wheel).Path
 $ArtifactOut = [System.IO.Path]::GetFullPath($ArtifactOutputDirectory)
-$Prefix = "pds-quillan-v0110-"
+$Prefix = "pds-quillan-v0111-"
 $TempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ($Prefix + [guid]::NewGuid().ToString('N'))
-$WheelName = "quillan-0.11.0-py3-none-any.whl"
-$SdistName = "quillan-0.11.0.tar.gz"
+$WheelName = "quillan-0.11.1-py3-none-any.whl"
+$SdistName = "quillan-0.11.1.tar.gz"
 $Artifacts = Join-Path $TempRoot "artifacts"
 $Environment = Join-Path $TempRoot "venv"
 $Outside = Join-Path $TempRoot "outside-source"
@@ -86,7 +86,7 @@ try {
             (Join-Path $PSScriptRoot 'verify_core_wheel.py'), $CoreWheel,
             '--core-version', '0.6.9', '--verify-installed'
         )
-        Invoke-Required 'Install exact Quillan 0.11.0' $InstalledPython @('-m', 'pip', 'install', $Wheel)
+        Invoke-Required 'Install exact Quillan 0.11.1' $InstalledPython @('-m', 'pip', 'install', $Wheel)
         Invoke-Required 'Dependency integrity' $InstalledPython @('-m', 'pip', 'check')
         Invoke-Required 'Installed reader declaration' $InstalledPython @(
             (Join-Path $PSScriptRoot 'verify_installed_issue421_reader_contract.py'),
@@ -101,13 +101,13 @@ try {
         Invoke-Required 'Installed publication producer acceptance' $InstalledPython @(
             (Join-Path $PSScriptRoot 'verify_installed_producer_acceptance.py'),
             '--workspace', (Join-Path $Work 'workflow-workspace'),
-            '--repository', $Repository, '--version', '0.11.0',
+            '--repository', $Repository, '--version', '0.11.1',
             '--expected-core-version', '0.6.9'
         )
         Invoke-Required 'Installed Issue #419 scan recovery' $InstalledPython @(
             (Join-Path $PSScriptRoot 'verify_installed_issue419_recovery.py'),
             '--workspace', $RecoveryWork, '--repository', $Repository,
-            '--expected-quillan-version', '0.11.0',
+            '--expected-quillan-version', '0.11.1',
             '--expected-core-version', '0.6.9'
         )
     }
@@ -120,7 +120,7 @@ try {
     )
     Write-Host "Source commit: $Head"
     Get-FileHash -Algorithm SHA256 -LiteralPath $Wheel, $Sdist | Format-Table -AutoSize
-    Write-Host 'Quillan 0.11.0 Core 0.6.9 qualification: PASS'
+    Write-Host 'Quillan 0.11.1 Core 0.6.9 qualification: PASS'
     Write-Host 'Release authorization: NOT GRANTED (owner must authorize tag and GitHub release)'
 }
 finally {

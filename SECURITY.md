@@ -4,7 +4,7 @@
 
 Quillan is the Paper Data Suite module for writing-response template generation, paper/scanned submission workflows, essay tagging, standards-aligned review, feedback, and publication of writing-related academic results.
 
-The current supported pre-1.0 release line is `0.10.x`. Quillan `0.11.0` is an unreleased development candidate. The current published version is `0.10.6`.
+The current supported pre-1.0 release line is `0.11.x`. Quillan `0.11.1` is an unreleased development candidate. The current published version is `0.11.0`.
 
 Quillan is local-first, teacher-controlled educational software. It is not:
 
@@ -27,8 +27,8 @@ Security and maintenance fixes target the current supported Quillan release line
 | Version                            | Status                                                     |
 | ---------------------------------- | ---------------------------------------------------------- |
 | `main`                             | Development only; not a supported release artifact         |
-| latest released `0.10.x`           | Supported                                                  |
-| older superseded `0.10.x` releases | Upgrade recommended; fixes may require the latest `0.10.x` |
+| latest released `0.11.x`           | Supported                                                  |
+| older superseded `0.11.x` releases | Upgrade recommended; fixes may require the latest `0.11.x` |
 | `<=0.9.x`                          | Unsupported unless explicitly documented otherwise         |
 
 There is no guaranteed vulnerability-response SLA, maintenance window, or backport period.

@@ -1,10 +1,10 @@
-# Quillan 0.11.0 release verification (#426)
+# Quillan 0.11.1 patch verification (#432)
 
 Use the [consolidated plan](issue426_consolidated_release_plan.md). Keep Suite 0.2.0 installations on their admitted versions. Operational deployment requires separate approval.
 
 ## Boundary
 
-Quillan v0.11.0 adopts Core v0.6.5 publication reader-support metadata and includes
+Quillan v0.11.1 retains Core v0.6.5 publication reader-support metadata and includes
 completed scan recovery (#419). The public `quillan_academic_result_manifest_v1`
 and `quillan_academic_result_reader_v1` contracts are **unchanged**. The runtime
 floor for current development is `pds-core>=0.6.9,<0.7` (#432), with no sibling runtime dependencies or migration. The published v0.10.6 wheel retains the original Core 0.6.5 floor.
@@ -23,7 +23,7 @@ reader contract rather than a producer package-version allowlist.
 ## Local checks
 
 Use a clean, non-synced checkout and disposable synthetic profile. Verify the
-[Core #258 handoff](https://github.com/Paper-Data-Suite/pds-core/issues/258#issuecomment-8039507588)
+[Core 0.6.9 release](https://github.com/Paper-Data-Suite/pds-core/releases/tag/v0.6.9)
 with `scripts/verify_core_wheel.py` and `--core-version 0.6.9` before installing.
 Verify the installed copy with `--verify-installed` and run pip check.
 

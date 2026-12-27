@@ -116,14 +116,14 @@ those source schemas.
 Quillan stores structured evidence and teacher review data in local files under
 the teacher-selected Paper Data Suite workspace.
 
-The active v0.11.0 review model is standards-based:
+The active v0.11.1 review model is standards-based:
 
 ```text
 student evidence -> review unit -> Focus Standard -> teacher judgment -> feedback/reporting
 ```
 
 The old generic tag, comment-bank, rubric, and criterion-score runtime model
-has been removed. This index documents the active v0.11.0 contracts.
+has been removed. This index documents the active v0.11.1 contracts.
 
 The assignment-level resubmission inbox is a non-persistent projection over
 canonical observations, manifests, review timestamps, and export metadata. See

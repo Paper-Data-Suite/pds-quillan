@@ -48,8 +48,8 @@ def test_release_candidate_qualifies_419_once_at_released_core_069() -> None:
     candidate = (ROOT / "scripts/validate_release_candidate.ps1").read_text(encoding="utf-8")
     assert "verify_installed_issue419_recovery.py" in candidate
     assert "'--expected-core-version', '0.6.9'" in candidate
-    assert "'--expected-quillan-version', '0.11.0'" in candidate
-    assert "quillan-0.11.0-py3-none-any.whl" in candidate
+    assert "'--expected-quillan-version', '0.11.1'" in candidate
+    assert "quillan-0.11.1-py3-none-any.whl" in candidate
 
 def test_standalone_runner_authenticates_exact_core_and_does_not_touch_repo() -> None:
     source = (ROOT / "scripts/run_issue419_wheel_acceptance.ps1").read_text(

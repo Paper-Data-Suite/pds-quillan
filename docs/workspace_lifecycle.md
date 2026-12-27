@@ -391,7 +391,7 @@ a baseline from missing metadata or automatically retry an uncertain save.
 
 For standalone development, install released Core 0.6.9 before this Quillan
 candidate. The published Quillan 0.11.0 wheel still declares a 0.6.8 minimum.
-This branch retains that Quillan version number, so identify builds by digest.
+Verify the Quillan 0.11.1 candidate by digest before installation.
 The classroom handoff requires matching stable Core runtime and distribution
 versions in the supported 0.6 series, starting with 0.6.9.
 

@@ -1,6 +1,6 @@
 # Quillan Development Plan
 
-Quillan 0.11.0 adopts Core 0.6.5 reader-contract metadata, retains its unchanged manifest reader identity, includes the #419 scan recovery workflow, and follows the [consolidated qualification plan](issue426_consolidated_release_plan.md). Older release-endpoint descriptions below are historical.
+Quillan 0.11.1 retains Core 0.6.5 reader-contract metadata, retains its unchanged manifest reader identity, includes the #419 scan recovery workflow, and follows the [consolidated qualification plan](issue426_consolidated_release_plan.md). Older release-endpoint descriptions below are historical.
 
 Quillan now has the complete producer-side foundation through #365:
 Academic Result Manifest v1, privacy projection, revision policy, Core 0.6
@@ -10,11 +10,11 @@ explicit Core publication/supersession/withdrawal/republication with full catalo
 reconciliation, consumer-neutral manifest/artifact reading through #364, and
 clean-wheel installed producer lifecycle acceptance through #365.
 
-Classification: **active authority** for current v0.11.0 development source, now requiring Core 0.6.9 for #432. The published Core 0.6.5 reader foundation remains historical; version and publication decisions belong to #426.
+Classification: **active authority** for current v0.11.1 development source, now requiring Core 0.6.9 for #432. The published Core 0.6.5 reader foundation remains historical; the #426 plan records the 0.11.0 baseline.
 
 ## Current status
 
-Quillan v0.11.0 is the current local-first, teacher-controlled writing-evidence
+Quillan v0.11.1 is the current local-first, teacher-controlled writing-evidence
 candidate for PDS Core 0.6. Its supported workflow is:
 
 ```text

@@ -259,7 +259,7 @@ def main() -> int:
     parser.add_argument("--work", required=True, type=Path)
     parser.add_argument("--repository", required=True, type=Path)
     args = parser.parse_args()
-    assert metadata.version("quillan") == "0.11.0"
+    assert metadata.version("quillan") == "0.11.1"
     assert metadata.version("pds-core") == "0.6.9"
     for name in ("quillan", "quillan.notes_handoff", "quillan.review_menu",
                  "quillan.scan_recovery_menu", "pds_core", "pds_core.teacher_menus"):
@@ -271,7 +271,7 @@ def main() -> int:
         raise AssertionError("Installed acceptance requires an empty dedicated directory")
     work.mkdir(parents=True, exist_ok=True)
     checks = qualify(work / "synthetic-workspace", work / "alternate-workspace")
-    print(json.dumps({"status": "PASS", "core": "0.6.9", "quillan": "0.11.0",
+    print(json.dumps({"status": "PASS", "core": "0.6.9", "quillan": "0.11.1",
                       "checks": checks}, indent=2, sort_keys=True))
     return 0
 

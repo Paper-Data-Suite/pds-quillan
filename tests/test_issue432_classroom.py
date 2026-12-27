@@ -1,8 +1,14 @@
 import os
 import shutil
+from collections.abc import Callable
+from importlib import metadata
 from io import StringIO
+from pathlib import Path
+from typing import NoReturn
 
+import pds_core
 import pytest
+from pds_core import teacher_menus
 from pds_core.classes import load_class_roster
 from pds_core.enrollment_history import query_enrollment_membership
 
@@ -12,19 +18,19 @@ from quillan.menu_context import MenuSessionContext
 from tests.synthetic_classroom import CLASS, SEED, YEAR, Scenario, classroom
 
 
-def snap(root):
+def snap(root: Path) -> dict[Path, bytes | None]:
     return {
         p.relative_to(root): p.read_bytes() if p.is_file() else None
         for p in root.rglob("*")
     }
 
 
-def call(root, keys, hook=None):
+def call(root: Path, keys: list[str], hook: Callable[[], object] | None = None) -> str:
     answers = iter(keys)
     out = StringIO()
     err = StringIO()
 
-    def read():
+    def read() -> str:
         a = next(answers, "")
         if a == "C" and hook:
             assert "C. Confirm exact" in out.getvalue()[-150:]
@@ -46,7 +52,7 @@ remove = ["2", "1", "3", "R", "C"]
 
 
 @pytest.mark.parametrize("scenario", [Scenario.TRACKED, Scenario.UNTRACKED])
-def test_lifecycle(scenario):
+def test_lifecycle(scenario: Scenario) -> None:
     with classroom(scenario) as root:
         before = snap(root)
         for keys in [
@@ -68,7 +74,7 @@ def test_lifecycle(scenario):
 
 
 @pytest.mark.parametrize("scenario", list(Scenario))
-def test_denial(scenario):
+def test_denial(scenario: Scenario) -> None:
     with classroom(scenario) as root:
         before = snap(root)
         for args in [
@@ -94,7 +100,7 @@ def test_denial(scenario):
 @pytest.mark.parametrize(
     "kind", ["workspace", "saved", "roster", "metadata", "year", "conflict"]
 )
-def test_scope(kind):
+def test_scope(kind: str) -> None:
     with classroom(
         Scenario.CONFLICT if kind == "conflict" else Scenario.TRACKED
     ) as root:
@@ -102,7 +108,7 @@ def test_scope(kind):
         shutil.copytree(root, alt)
         before = snap(root)
 
-        def change():
+        def change() -> None:
             if kind == "year":
                 from datetime import datetime, timezone
 
@@ -149,7 +155,7 @@ def test_scope(kind):
 @pytest.mark.parametrize(
     "action", ["first_import", "first_add", "create", "edit", "add", "replace"]
 )
-def test_saved(action):
+def test_saved(action: str) -> None:
     from pds_core.workspace import (
         get_workspace_config_path,
         resolve_workspace_root,
@@ -185,7 +191,7 @@ def test_saved(action):
         assert result == "NO_CHANGE" and a == snap(root)
 
 
-def test_interrupted_then_restore(monkeypatch):
+def test_interrupted_then_restore(monkeypatch: pytest.MonkeyPatch) -> None:
     from pds_core import enrollment_history as history
 
     with classroom(Scenario.TRACKED) as root:
@@ -193,7 +199,7 @@ def test_interrupted_then_restore(monkeypatch):
         shutil.copytree(root, backup)
         before = snap(root)
 
-        def stop(*args):
+        def stop(*args: object) -> NoReturn:
             raise OSError("synthetic interruption")
 
         with monkeypatch.context() as fault:
@@ -206,9 +212,7 @@ def test_interrupted_then_restore(monkeypatch):
         )
         pending = snap(root)
         recovery = history.plan_enrollment_recovery(root, CLASS, YEAR)
-        with pytest.raises(
-            history.EnrollmentHistoryError, match="Unresolved preparation"
-        ):
+        with pytest.raises(ValueError, match="Unresolved preparation"):
             history.cleanup_enrollment_recovery(recovery, confirmed=True)
         assert snap(root) == pending
         assert (
@@ -223,7 +227,7 @@ def test_interrupted_then_restore(monkeypatch):
         assert pending == snap(root)
 
 
-def test_no_auto_baseline():
+def test_no_auto_baseline() -> None:
     with classroom(Scenario.UNTRACKED) as root:
         before = snap(root)
         assert call(root, ["2", "1", "H", "C"]) == "NO_CHANGE" and snap(root) == before
@@ -241,20 +245,21 @@ def test_no_auto_baseline():
     ],
 )
 def test_unsupported_core_stops_before_workspace(
-    monkeypatch, tmp_path, runtime, installed
-):
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    runtime: str | None,
+    installed: str | None,
+) -> None:
     from quillan import classroom_handoff as adapter
 
-    monkeypatch.setattr(adapter.pds_core, "__version__", runtime)
-    monkeypatch.setattr(adapter.metadata, "version", lambda name: installed)
+    monkeypatch.setattr(pds_core, "__version__", runtime)
+    monkeypatch.setattr(metadata, "version", lambda name: installed)
 
-    def forbidden(*args, **kwargs):
+    def forbidden(*args: object, **kwargs: object) -> NoReturn:
         pytest.fail("Unverified Core reached classroom operations")
 
     monkeypatch.setattr(adapter, "_read_selection", forbidden)
-    monkeypatch.setattr(
-        adapter.teacher_menus, "run_workspace_classroom_menu", forbidden
-    )
+    monkeypatch.setattr(teacher_menus, "run_workspace_classroom_menu", forbidden)
     visit = visit_classroom(
         MenuSessionContext(tmp_path),
         interactive=True,
